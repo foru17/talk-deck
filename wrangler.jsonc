@@ -1,0 +1,18 @@
+{
+  // Cloudflare Workers：静态资源（site/）+ 翻页中继（worker.js 里的 Durable Object）
+  // 部署前：先在 Cloudflare 后台配置用量告警（Billing → Notifications），再 `npx wrangler deploy`。
+  // 自定义域名：取消下面 routes 的注释并改成你自己的域名。
+  "name": "talk-deck",
+  "compatibility_date": "2026-12-14",
+  "workers_dev": true,
+  // "routes": [{ "pattern": "talk.example.com", "custom_domain": true }],
+  "main": "worker.js",
+  "assets": {
+    "directory": "./site",
+    "binding": "ASSETS"
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "SYNC_ROOM", "class_name": "SyncRoom" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SyncRoom"] }]
+}

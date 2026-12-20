@@ -1,0 +1,9 @@
+{
+  "name": "talk-deck",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "node scripts/check.mjs",
+    "dev": "python3 -m http.server 4320 --bind 127.0.0.1 --directory site"
+  }
+}

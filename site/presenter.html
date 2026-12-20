@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>讲者视图</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%231254a0'/%3E%3Cstop offset='1' stop-color='%23057468'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='20' fill='url(%23g)'/%3E%3Cpath d='M18 44 28 24l7 11 5-6 8 15z' fill='white'/%3E%3C/svg%3E">
+<script>try{const t=localStorage.getItem('deck-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="layouts.css">
+<style>
+  :root { --k: 1; --u: clamp(13px, .9vw + .35vh, 22px); }
+  html, body { height: 100%; }
+  body { margin: 0; padding: 14px; box-sizing: border-box; font-size: var(--u); overflow: hidden; }
+  .pv { height: 100%; display: grid; gap: 14px; min-height: 0;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.25fr) minmax(0, .7fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas: "top top top" "thumbs script agenda"; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 1.1em 1.2em; min-height: 0; }
+  /* 顶栏固定列：只有标题列伸缩（超长截断），按钮位置永远不动 */
+  .top { grid-area: top; display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto auto auto; align-items: center; column-gap: 1.1em; padding: .8em 1.2em; }
+  .ttl { min-width: 0; }
+  .top .cur { color: var(--ink); font-size: 1.45em; font-weight: 700; margin: 0; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .top .budget { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: .25em; }
+  .btns { flex-wrap: nowrap !important; }
+  #start { width: 6.2em; } #prev, #nextb { width: 6.4em; }
+  .timer { font-variant-numeric: tabular-nums; min-width: 3.1em; }
+  .top .cur small { color: var(--accent); font-family: var(--mono); font-weight: 600; margin-right: .5em; }
+  .timer { font-family: var(--mono); font-size: 2.2em; font-weight: 700; line-height: 1; }
+  .timer.over { color: var(--bad); }
+  .budget { color: var(--muted); font-size: .82em; line-height: 1.4; margin: 0; }
+  .btns { display: flex; gap: .45em; flex-wrap: wrap; align-items: center; }
+  .btns button { border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); border-radius: 10px; padding: .45em .85em; font-size: .85em; cursor: pointer; }
+  .btns button.pri { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  .follow { display: flex; align-items: center; gap: 6px; font-size: .8em; color: var(--muted); }
+  .thumbs { grid-area: thumbs; display: flex; flex-direction: column; gap: .9em; overflow: auto; }
+  .thumbs > .card { flex: none; }
+  .lab { font-size: .72em; color: var(--accent); letter-spacing: .1em; font-weight: 600; margin: 0 0 .45em; display: flex; justify-content: space-between; gap: 1em; }
+  .lab span { color: var(--muted); letter-spacing: 0; font-weight: 500; }
+  .thumb { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); background: var(--bg); }
+  .thumb iframe { position: absolute; left: 0; top: 0; width: 1440px; height: 810px; border: 0; transform-origin: 0 0; pointer-events: none; }
+  .thumb.end { display: grid; place-items: center; color: var(--muted); }
+  #cur-thumb { box-shadow: 0 0 0 3px var(--accent-line); }
+  .nx-title { font-weight: 650; margin: .5em 0 0; }
+  .script { grid-area: script; overflow: auto; display: flex; flex-direction: column; gap: .2em; }
+  .script h3 { font-size: .72em; color: var(--accent); letter-spacing: .1em; margin: 1em 0 .35em; }
+  .script h3:first-child { margin-top: 0; }
+  #say { font-size: calc(1.55em * var(--k)); line-height: 1.75; margin: 0; color: var(--ink); font-weight: 450; }
+  #do { font-size: calc(1em * var(--k)); margin: 0; color: var(--ink-2); line-height: 1.6; }
+  #next { font-size: calc(1.15em * var(--k)); margin: 0; font-weight: 600; line-height: 1.6; }
+  .nx-say { margin-top: 1.2em; padding-top: 1em; border-top: 1px dashed var(--line-2); }
+  #nx-say { color: var(--muted); font-size: calc(1.05em * var(--k)); line-height: 1.7; margin: 0; }
+  .qa p { margin: 0 0 .7em; font-size: .95em; line-height: 1.6; }
+  .agenda { grid-area: agenda; overflow: auto; padding: .9em .7em; }
+  .agenda ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+  .agenda button { width: 100%; display: grid; grid-template-columns: 2em 1fr auto; gap: .5em; align-items: baseline; text-align: left; border: 0; background: transparent; color: var(--ink-2); padding: .45em .5em; border-radius: 9px; font-size: .82em; cursor: pointer; }
+  .agenda button:hover { background: var(--surface-2); }
+  .agenda .n { font-family: var(--mono); color: var(--faint); }
+  .agenda .t { font-family: var(--mono); color: var(--faint); font-size: .9em; }
+  .agenda .done { opacity: .45; }
+  .agenda [aria-current="true"] { background: var(--accent-soft); color: var(--ink); font-weight: 650; }
+  .agenda [aria-current="true"] .n { color: var(--accent); }
+  .agenda .ch { font-size: .68em; color: var(--muted); letter-spacing: .08em; margin: .8em .5em .2em; }
+  .agenda .ch:first-child { margin-top: 0; }
+
+  .nx-say { margin-top: .8em; padding-top: .8em; border-top: 1px dashed var(--line-2); }
+  /* 竖屏（副屏竖放）：要念的字全在上面；截图在下半部分，当前页整宽大图；时间轴垫底 */
+  @media (max-aspect-ratio: 1/1) {
+    :root { --u: clamp(14px, 1.25vw + .25vh, 26px); }
+    .pv { grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto auto auto auto minmax(0, 1fr);
+      grid-template-areas: "top" "script" "cur" "nxt" "agenda"; }
+    .script { max-height: 46vh; }
+    .top { grid-template-columns: auto auto minmax(0, 1fr) auto auto auto; row-gap: .6em; }
+    .top .ttl { grid-column: 1 / -1; grid-row: 2; padding-top: .55em; border-top: 1px solid var(--line); display: flex; align-items: baseline; gap: 1em; }
+    .top .ttl .budget { margin: 0; flex: none; }
+    .top > .btns:nth-of-type(2) { grid-column: 3; justify-self: end; }
+    .thumbs { display: contents; }
+    .thumbs > .tcur { grid-area: cur; } .thumbs > .tnxt { grid-area: nxt; }
+    .tnxt { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 1.2em; align-items: start; }
+    .tnxt > .lab { grid-column: 1 / -1; }
+    .tnxt .nx-title { margin-top: 0; }
+    .tnxt .nx-say { margin-top: .5em; }
+    .agenda ol { grid-template-columns: repeat(auto-fill, minmax(15em, 1fr)); }
+    .agenda .ch { grid-column: 1 / -1; }
+  }
+  /* 手机：只留提词稿、计时和底部大翻页键；不加载缩略图 */
+  .mbar, .mhead { display: none; }
+  .mbar .mplay { grid-column: 1 / -1; }
+  .mbar .mplay[hidden] { display: none; }
+  @media (max-width: 700px) and (max-aspect-ratio: 1/1) {
+    :root { --u: 16px; }
+    body { padding: 0; overflow: hidden; }
+    .pv { height: 100dvh; gap: 0; grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "mhead" "script" "mbar"; }
+    .top, .thumbs, .agenda { display: none !important; }
+    .mhead { grid-area: mhead; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .7em; padding: max(10px, env(safe-area-inset-top)) 14px 10px; border-bottom: 1px solid var(--line); background: var(--surface); }
+    .mhead .timer { font-size: 1.5em; }
+    .mhead .timer.over { color: var(--bad); }
+    .mhead .mt { min-width: 0; }
+    .mhead .mt b { display: block; font-size: .95em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .mhead .mt small { display: block; color: var(--muted); font-size: .74em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .mhead .mb { display: flex; gap: 6px; }
+    .mhead .mb button { border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); border-radius: 9px; padding: .4em .6em; font-size: .8em; }
+    .script { grid-area: script; border: 0; border-radius: 0; padding: 16px 18px 24px; background: var(--bg); max-height: none; }
+    #say { font-size: calc(1.3em * var(--k)); line-height: 1.8; }
+    .mbar { grid-area: mbar; display: grid; grid-template-columns: 1fr 2fr; gap: 10px; padding: 10px 12px max(12px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--surface); }
+    .mbar button { border: 1px solid var(--line); border-radius: 16px; padding: 1.05em 0; font-size: 1.1em; font-weight: 700; background: var(--surface-2); color: var(--ink); touch-action: manipulation; }
+    .mbar button.pri { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+    .mbar button:active { transform: scale(.98); opacity: .85; }
+  }
+  .conn { display: inline-block; width: .55em; height: .55em; border-radius: 50%; background: var(--faint); margin-right: .35em; vertical-align: .1em; }
+  .conn.on { background: #22a06b; } .conn.connecting { background: #e0a100; }
+  /* 窄窗口兜底 */
+  @media (max-width: 900px) and (min-aspect-ratio: 1/1) {
+    body { overflow: auto; } .pv { height: auto; grid-template-columns: 1fr; grid-template-areas: "top" "thumbs" "script" "agenda"; }
+  }
+</style>
+</head>
+<body>
+<div class="pv">
+  <header class="mhead"><div class="timer" id="mtimer">00:00</div><div class="mt"><b id="mcur"></b><small><span class="conn" id="mconn"></span><span id="mlab"></span></small></div><div class="mb"><button id="mstart">计时</button><button id="mminus">A−</button><button id="mplus">A＋</button></div></header>
+  <section class="card top">
+    <div><div class="timer" id="timer">00:00</div></div>
+    <div class="btns"><button id="start" class="pri">开始计时</button><button id="reset">归零</button></div>
+    <div class="ttl"><p class="cur" id="cur"></p><p class="budget" id="budget"></p></div>
+    <div class="btns"><button id="prev">← 上一页</button><button id="nextb" class="pri">下一页 →</button></div>
+    <div class="btns"><button id="aminus" title="讲稿字号">A−</button><button id="aplus" title="讲稿字号">A＋</button><button id="theme" title="深浅色">◐</button><button id="open">打开投屏窗口</button></div>
+    <label class="follow"><input type="checkbox" id="follow" checked> 跟随投屏</label>
+  </section>
+  <section class="thumbs">
+    <div class="tcur card"><p class="lab">当前页 <span id="cur-lab"></span></p><div class="thumb" id="cur-thumb"><iframe id="cur-frame" title="当前页预览" tabindex="-1"></iframe></div></div>
+    <div class="tnxt card"><p class="lab">下一页 <span id="nxt-lab"></span></p><div class="thumb" id="next-thumb"><iframe id="next-frame" title="下一页预览" tabindex="-1"></iframe></div><div class="nx-side"><p class="nx-title" id="nxt"></p><div class="nx-say" id="nx-box"><p class="lab">下一页口播（预习）</p><p id="nx-say"></p></div></div></div>
+  </section>
+  <section class="card script">
+    <h3>口播</h3><p id="say"></p>
+    <h3>转场（翻页前说）</h3><p id="next"></p>
+    <h3>操作</h3><p id="do"></p>
+    <div id="qa-box" class="qa" hidden><h3>答疑预案</h3><div id="qa"></div></div>
+  </section>
+  <nav class="card agenda" aria-label="全部页面"><ol id="agenda"></ol></nav>
+  <nav class="mbar"><button id="mprev">← 上一页</button><button id="mnext" class="pri">下一页 →</button><button id="mplay" class="mplay" hidden>▶ 播放 / 暂停开场片</button></nav>
+</div>
+<script type="module" src="presenter.js"></script>
+</body>
+</html>
