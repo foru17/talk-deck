@@ -539,6 +539,7 @@ async function boundaries() {
     live.webSocketClose(old);
     live = new LiveRoom(ctx, {});
     assert.equal(live.meta.resets, i);
+    assert.deepEqual([...rows.keys()], ['meta']);
     assert.equal(live.frames, 0);
     assert.equal(live.meta.connections, 0);
     assert.equal(live.pending.size, 0);

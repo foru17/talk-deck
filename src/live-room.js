@@ -352,7 +352,7 @@ export class LiveRoom extends DurableObject {
     const text = clean(msg.text);
     if (!text) return error(ws, 'bad');
     if ([...text].length > TEXT_MAX) return error(ws, 'too_long');
-    const key = `rate:${m.banEpoch}:${a.vid}`;
+    const key = 'rate:' + a.vid;
     const times = recent(this.kv.get(key) ?? [], now, SAY_LONG_MS);
     const tokens = Math.min(ROOM_SAY_BURST, m.tokens + (now - m.refill) * ROOM_SAY_PER_SEC / 1000);
     if (times.length >= SAY_LONG_MAX || recent(times, now, SAY_WINDOW_MS).length >= SAY_PER_VID || tokens < 1) {
@@ -441,11 +441,13 @@ export class LiveRoom extends DurableObject {
         if (info.role !== 'admin') peer.close(1001, 'reset');
         else peer.serializeAttachment({ ...info, session: this.meta.salt, frames: 0 });
       }
+      // A reset extends the deadline, so erase the previous session now.
+      const clearing = this.eraseSession();
       const alarm = this.ctx.storage.setAlarm(this.meta.deadline);
       this.save(1);
       this.broadcastState();
       this.queue();
-      return alarm;
+      return Promise.all([clearing, alarm]);
     }
     if (!this.budget(ws, op === 'revoke' ? 1 : 0)) return;
     if (op === 'open' || op === 'close') m.open = op === 'open';
@@ -483,15 +485,19 @@ export class LiveRoom extends DurableObject {
 
   webSocketError(ws) { ws.close(1011, 'error'); }
 
-  async alarm() {
-    if (!this.expired()) return;
-    for (const [ws] of this.peers()) ws.close(1001, 'expired');
+  eraseSession() {
     // SQLite deleteAll includes KV. Reinsert the revocation floor in the same turn
     // before yielding, so no new session can observe a missing floor.
     const floor = this.meta.minKeyVersion;
     const clearing = this.ctx.storage.deleteAll();
     if (floor > 1) this.kv.put('minKeyVersion', floor);
-    await clearing;
+    return clearing;
+  }
+
+  async alarm() {
+    if (!this.expired()) return;
+    for (const [ws] of this.peers()) ws.close(1001, 'expired');
+    await this.eraseSession();
     this.restore();
   }
 }

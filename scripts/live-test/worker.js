@@ -4,6 +4,10 @@ import { handleLive, LiveRoom as Room } from '../../src/live-room.js';
 export class LiveRoom extends Room {
   async fetch(request) {
     if (!request.url.endsWith('/expire')) return super.fetch(request);
+    if (await this.ctx.storage.getAlarm() !== this.meta.deadline ||
+        this.kv.get('meta')?.resets !== 1 || this.kv.get('minKeyVersion') !== 2) {
+      return new Response('reset did not persist alarm, count and key version', { status: 500 });
+    }
     this.meta.deadline = Date.now();
     await this.alarm();
     return new Response(null, { status: 204 });
