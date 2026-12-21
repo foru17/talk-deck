@@ -189,3 +189,22 @@ kbd { font-family: var(--mono); font-size: 10.5px; min-width: 18px; text-align: 
 .preview body { pointer-events: none; }
 .preview #viewport { inset: 0; padding: 0; }
 .preview .slide { width: 100%; }
+/* ===== 演示模式（全屏或 P 键）=====
+   只在桌面宽度生效，手机版式不动。 */
+@media (min-width: 761px) {
+  html.present #viewport { inset: 0; padding: 0 2vw; }
+  :root:fullscreen #viewport { inset: 0; padding: 0 2vw; }
+  html.present .slide { width: min(100%, calc(100vh * 16 / 9)); }
+  :root:fullscreen .slide { width: min(100%, calc(100vh * 16 / 9)); }
+}
+html.present .toolbar, html.present .controls, html.present .tip { opacity: 0; pointer-events: none; transition: opacity .25s; }
+:root:fullscreen .toolbar, :root:fullscreen .controls, :root:fullscreen .tip { opacity: 0; pointer-events: none; transition: opacity .25s; }
+html.present.peek .toolbar, html.present.peek .controls { opacity: 1; pointer-events: auto; }
+:root:fullscreen.peek .toolbar, :root:fullscreen.peek .controls { opacity: 1; pointer-events: auto; }
+html.present:not(.peek) .toolbar > * { pointer-events: none; }
+:root:fullscreen:not(.peek) .toolbar > * { pointer-events: none; }
+html.present .deck { cursor: none; }
+:root:fullscreen .deck { cursor: none; }
+html.present.peek .deck { cursor: auto; }
+:root:fullscreen.peek .deck { cursor: auto; }
+.fs-toast { position: fixed; left: 50%; top: 18px; transform: translateX(-50%); z-index: 60; padding: 10px 16px; border-radius: 12px; background: var(--ink); color: var(--bg); font-size: 13px; line-height: 1.45; box-shadow: var(--shadow-lg); max-width: min(560px, calc(100vw - 32px)); text-align: center; }

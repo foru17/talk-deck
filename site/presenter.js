@@ -8,9 +8,19 @@ const channel = pair('presenter');
 const PHONE = matchMedia('(max-width: 700px) and (max-aspect-ratio: 1/1)');
 PHONE.addEventListener('change', () => render());
 // 手机遥控：连上中继后先打个招呼，投屏页回当前页
-channel.onOpen?.(() => channel.send({ type: 'hello' }));
-const showConn = (st) => { const el = document.getElementById('mconn'); if (el) el.className = `conn ${st}`; };
+const hello = () => channel.send({ type: 'hello' });
+channel.onOpen?.(hello);
+// 回到前台（平板切回浏览器、解锁）时也打招呼，让投屏页重报当前页
+document.addEventListener('visibilitychange', () => { if (!document.hidden) hello(); });
+const CONN_TEXT = { on: '已连上投屏页中继', connecting: '正在连接…', off: '未连接 · 自动重连中' };
+const showConn = (st) => {
+  for (const sel of ['#mconn', '#dconn']) { const el = document.querySelector(sel); if (el) el.className = `conn ${st}`; }
+  const t = document.getElementById('dconn-t'); if (t) t.textContent = CONN_TEXT[st] || '';
+};
 document.addEventListener('deck-sync', (e) => showConn(e.detail));
+showConn(channel.state);
+// 翻页没收到投屏页回执：本地先翻（兜底），但要让讲者看见“两边可能已经不一致”
+const nack = (on) => { const el = document.getElementById('nack'); if (el) el.hidden = !on; };
 let index = Math.max(0, SLIDES.findIndex((s) => s.id === location.hash.slice(1)));
 let t0 = null;
 const TOTAL = SLIDES.reduce((a, s) => a + s.seconds, 0);
@@ -102,11 +112,11 @@ function nav(dir) {
   if (!$('#follow').checked) { go(index + dir); return; }
   acked = false;
   channel.send({ type: 'nav', dir });
-  setTimeout(() => { if (!acked) go(index + dir, false); }, 400);
+  setTimeout(() => { if (!acked) { go(index + dir, false); nack(true); } }, 400);
 }
 channel.on((m) => {
   if (m.type !== 'goto' || !$('#follow').checked) return;
-  acked = true;
+  acked = true; nack(false);
   stepInfo = m.steps ? ` · 分步 ${m.step}/${m.steps}` : '';
   go(m.index, false);
 });

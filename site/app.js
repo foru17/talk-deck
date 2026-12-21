@@ -12,7 +12,7 @@ let step = 0; // 页内分步：[data-s="n"] 在 step >= n 时出现
 // ?preview=1：副屏里的缩略预览，不参与翻页同步，视频不播放。
 const PREVIEW = new URLSearchParams(location.search).has('preview');
 if (PREVIEW) document.documentElement.classList.add('preview');
-const channel = PREVIEW ? { id: '', send() {}, on() {} } : pair('deck');
+const channel = PREVIEW ? { id: '', send() {}, on() {}, onOpen() {} } : pair('deck');
 
 function fmt(sec) { return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; }
 const starts = SLIDES.reduce((acc, _s, i) => { acc.push(i ? acc[i - 1] + SLIDES[i - 1].seconds : 0); return acc; }, []);
@@ -162,7 +162,35 @@ $('#page').onclick = toc;
 $('#toc-open').onclick = toc;
 $('#notes-open').onclick = () => $('#notes').toggleAttribute('open');
 $('#notes-close').onclick = () => $('#notes').removeAttribute('open');
-$('#fullscreen').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());
+// 全屏：失败（被拒、焦点不在页面、浏览器不支持）时不静默，提示并进入演示模式（不依赖系统全屏）。
+const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+function toast(text, ms = 4200) {
+  document.querySelector('.fs-toast')?.remove();
+  const el = document.createElement('div'); el.className = 'fs-toast'; el.role = 'status'; el.textContent = text;
+  document.body.appendChild(el); setTimeout(() => el.remove(), ms);
+}
+function setPresent(on) { document.documentElement.classList.toggle('present', on); }
+async function toggleFullscreen() {
+  const root = document.documentElement;
+  if (fsEl()) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
+  if (root.classList.contains('present')) { setPresent(false); return; }
+  try {
+    const req = root.requestFullscreen || root.webkitRequestFullscreen;
+    if (!req) throw new Error('unsupported');
+    await req.call(root);
+  } catch {
+    setPresent(true);
+    toast('系统全屏没打开，已切到演示模式（控件隐藏、画面铺满）。按 P 或 Esc 退出。');
+  }
+}
+$('#fullscreen').onclick = toggleFullscreen;
+// 演示模式 / 全屏下鼠标一动，控件浮现 2 秒
+let peekT = null;
+addEventListener('mousemove', () => {
+  const root = document.documentElement;
+  if (!root.classList.contains('present') && !fsEl()) return;
+  root.classList.add('peek'); clearTimeout(peekT); peekT = setTimeout(() => root.classList.remove('peek'), 2000);
+});
 $('#presenter-open').onclick = () => window.open(`presenter.html?pair=${channel.id}#${SLIDES[index].id}`, 'deck-presenter', 'width=1280,height=800');
 $('#remote-open').onclick = () => {
   const url = `${location.origin}/presenter.html?pair=${channel.id}#${SLIDES[index].id}`;
@@ -195,7 +223,9 @@ document.addEventListener('keydown', (e) => {
   else if (e.key === 'End') go(SLIDES.length - 1);
   else if (e.key.toLowerCase() === 'g') toc();
   else if (e.key.toLowerCase() === 'n') $('#notes').toggleAttribute('open');
-  else if (e.key.toLowerCase() === 'f') $('#fullscreen').click();
+  else if (e.code === 'KeyF' || e.key.toLowerCase() === 'f') toggleFullscreen();
+  else if (e.code === 'KeyP' || e.key.toLowerCase() === 'p') setPresent(!document.documentElement.classList.contains('present'));
+  else if (e.key === 'Escape' && document.documentElement.classList.contains('present') && !document.querySelector('dialog[open]')) setPresent(false);
   else if (e.key.toLowerCase() === 'd') $('#theme').click();
 });
 
@@ -214,6 +244,10 @@ channel.on((msg) => {
   else if (msg.type === 'hello') channel.send({ type: 'goto', index, step, steps: maxStep() });
   else if (msg.type === 'goto' && msg.index !== index) { index = msg.index; step = 0; render(); }
 });
+// 重连成功 / 回到前台时主动报一次当前页，副屏不用等下一次翻页才对齐
+const announce = () => channel.send({ type: 'goto', index, step, steps: maxStep() });
+channel.onOpen(announce);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !PREVIEW) announce(); });
 window.addEventListener('hashchange', () => { const i = SLIDES.findIndex((s) => s.id === location.hash.slice(1)); if (i >= 0 && i !== index) go(i); });
 
 const start = SLIDES.findIndex((s) => s.id === location.hash.slice(1));

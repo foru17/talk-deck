@@ -32,7 +32,7 @@
   .btns { display: flex; gap: .45em; flex-wrap: wrap; align-items: center; }
   .btns button { border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); border-radius: 10px; padding: .45em .85em; font-size: .85em; cursor: pointer; }
   .btns button.pri { background: var(--ink); color: var(--bg); border-color: var(--ink); }
-  .follow { display: flex; align-items: center; gap: 6px; font-size: .8em; color: var(--muted); }
+  .follow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: .8em; color: var(--muted); }
   .thumbs { grid-area: thumbs; display: flex; flex-direction: column; gap: .9em; overflow: auto; }
   .thumbs > .card { flex: none; }
   .lab { font-size: .72em; color: var(--accent); letter-spacing: .1em; font-weight: 600; margin: 0 0 .45em; display: flex; justify-content: space-between; gap: 1em; }
@@ -109,7 +109,10 @@
     .mbar button:active { transform: scale(.98); opacity: .85; }
   }
   .conn { display: inline-block; width: .55em; height: .55em; border-radius: 50%; background: var(--faint); margin-right: .35em; vertical-align: .1em; }
-  .conn.on { background: #22a06b; } .conn.connecting { background: #e0a100; }
+  .conn.on { background: #22a06b; } .conn.connecting { background: #e0a100; } .conn.off { background: #d64545; }
+  .dconn { flex-basis: 100%; margin-top: .1em; font-size: .9em; color: var(--ink-2); white-space: nowrap; }
+  .nack { position: fixed; bottom: max(16px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); z-index: 50; max-width: calc(100vw - 24px); box-sizing: border-box; padding: .6em 1.1em; border-radius: 12px; background: #b42318; color: #fff; font-weight: 700; font-size: .9em; line-height: 1.4; box-shadow: 0 6px 24px rgba(0,0,0,.25); text-align: center; }
+  @media (max-width: 700px) and (max-aspect-ratio: 1/1) { .nack { bottom: auto; top: calc(max(10px, env(safe-area-inset-top)) + 64px); } }
   /* 窄窗口兜底 */
   @media (max-width: 900px) and (min-aspect-ratio: 1/1) {
     body { overflow: auto; } .pv { height: auto; grid-template-columns: 1fr; grid-template-areas: "top" "thumbs" "script" "agenda"; }
@@ -117,6 +120,7 @@
 </style>
 </head>
 <body>
+<div id="nack" class="nack" role="alert" hidden>投屏页未响应：已在本机翻页，大屏可能没跟上，请看一眼大屏或直接用电脑翻页</div>
 <div class="pv">
   <header class="mhead"><div class="timer" id="mtimer">00:00</div><div class="mt"><b id="mcur"></b><small><span class="conn" id="mconn"></span><span id="mlab"></span></small></div><div class="mb"><button id="mstart">计时</button><button id="mminus">A−</button><button id="mplus">A＋</button></div></header>
   <section class="card top">
@@ -125,7 +129,7 @@
     <div class="ttl"><p class="cur" id="cur"></p><p class="budget" id="budget"></p></div>
     <div class="btns"><button id="prev">← 上一页</button><button id="nextb" class="pri">下一页 →</button></div>
     <div class="btns"><button id="aminus" title="讲稿字号">A−</button><button id="aplus" title="讲稿字号">A＋</button><button id="theme" title="深浅色">◐</button><button id="open">打开投屏窗口</button></div>
-    <label class="follow"><input type="checkbox" id="follow" checked> 跟随投屏</label>
+    <label class="follow"><input type="checkbox" id="follow" checked> 跟随投屏<span class="dconn"><span class="conn" id="dconn"></span><span id="dconn-t"></span></span></label>
   </section>
   <section class="thumbs">
     <div class="tcur card"><p class="lab">当前页 <span id="cur-lab"></span></p><div class="thumb" id="cur-thumb"><iframe id="cur-frame" title="当前页预览" tabindex="-1"></iframe></div></div>

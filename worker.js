@@ -10,6 +10,11 @@ const TYPES = new Set(['goto', 'nav', 'opener', 'hello']);
 const enc = new TextEncoder();
 
 export class SyncRoom extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    // 心跳回执：由运行时直接回 pong，不唤醒休眠的 DO（不增加计时）。客户端收不到 pong 就判死重连。
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('{"type":"ping"}', '{"type":"pong"}'));
+  }
   async fetch(request) {
     if (this.ctx.getWebSockets().length >= MAX_CONN) return new Response('room full', { status: 429 });
     const { 0: client, 1: server } = new WebSocketPair();
