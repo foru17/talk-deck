@@ -402,6 +402,12 @@ async function boundaries() {
   live.webSocketMessage(c, JSON.stringify(room('reset')));
   c.check('budget');
   assert.equal(live.meta.open, true);
+  peers.push(c);
+  clock.now += 300000;
+  live.queue();
+  c.check('auth');
+  assert.equal(c.readyState, WebSocket.CLOSED);
+  pass('20,000 admin operations · expired admin excluded from private queue');
   c = fresh();
   live.meta.writes = 99998;
   const start = writes;
@@ -412,7 +418,7 @@ async function boundaries() {
   c.check('budget');
   assert.equal(writes - start, 1);
   assert.equal(new LiveRoom(ctx, {}).exhausted(), true);
-  pass('20,000 admin operations · 100,000 rows fail closed and stay closed');
+  pass('100,000 rows fail closed and stay closed');
 
   c = fresh();
   peers.push(c);

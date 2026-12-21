@@ -83,6 +83,7 @@ function error(ws, code, close = false) {
 const visible = ({ id, nick, text }) => ({ id, nick, text });
 const message = item => ({ t: 'msg', ...visible(item), ts: item.ts });
 const recent = (times, now, window) => times.filter(t => t > now - window);
+const expiredAdmin = a => a.role === 'admin' && a.authed && Date.now() >= a.exp * 1000;
 
 export class LiveRoom extends DurableObject {
   constructor(ctx, env) {
@@ -113,7 +114,10 @@ export class LiveRoom extends DurableObject {
 
   *peers() {
     for (const ws of this.ctx.getWebSockets()) {
-      if (ws.readyState === WebSocket.OPEN) yield [ws, ws.deserializeAttachment()];
+      if (ws.readyState !== WebSocket.OPEN) continue;
+      const a = ws.deserializeAttachment();
+      if (expiredAdmin(a)) error(ws, 'auth', true);
+      else yield [ws, a];
     }
   }
 
@@ -229,7 +233,8 @@ export class LiveRoom extends DurableObject {
       ws.serializeAttachment(a);
       const key = await verifyKey(this.env.LIVE_ADMIN_SECRET, this.meta.config.slug, msg.key);
       if (ws.readyState !== WebSocket.OPEN) return;
-      if (!key || key.ver < this.meta.minKeyVersion || Date.now() >= a.until || this.expired()) return error(ws, 'auth', true);
+      if (!key || key.ver < this.meta.minKeyVersion || Date.now() >= key.exp * 1000 ||
+          Date.now() >= a.until || this.expired()) return error(ws, 'auth', true);
       const admins = Array.from(this.peers()).filter(([, peer]) => peer.role === 'admin' && peer.authed);
       if (admins.length >= ADMIN_CONN_MAX) return error(ws, 'full', true);
       a.ver = key.ver;
@@ -274,6 +279,7 @@ export class LiveRoom extends DurableObject {
     if (this.inbound.length < ROOM_MSG_PER_SEC) this.inbound.push(now);
     a.strikes = limited ? a.strikes + 1 : 0;
     ws.serializeAttachment(a);
+    if (expiredAdmin(a)) return error(ws, 'auth', true);
     if (this.frames === SESSION_MSG_TOTAL_MAX) {
       this.broadcastState();
       return error(ws, 'budget', true);
@@ -289,7 +295,7 @@ export class LiveRoom extends DurableObject {
     if (msg?.t === 'ping') return send(ws, { t: 'pong' });
     if (msg?.t === 'hello' || !msg?.t) return error(ws, 'bad');
     if (a.role === 'audience' && msg.t === 'say') return this.say(ws, a, msg, now);
-    if (a.role !== 'admin' || a.ver < this.meta.minKeyVersion || now >= a.exp * 1000) return error(ws, 'auth');
+    if (a.role !== 'admin' || a.ver < this.meta.minKeyVersion) return error(ws, 'auth');
     if (this.meta.ops >= ADMIN_OPS_MAX) return error(ws, 'budget');
     if (msg.t === 'mod') return this.moderate(ws, msg);
     if (msg.t === 'room' || msg.t === 'rules') return this.manage(ws, a, msg, now);
