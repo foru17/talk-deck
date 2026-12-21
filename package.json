@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "check": "node scripts/check.mjs",
+    "test:contrast": "node scripts/contrast.mjs",
     "dev": "npx wrangler dev --local --port 4320",
     "dev:static": "python3 scripts/static.py",
     "test:sync": "node scripts/sync-test.mjs"
