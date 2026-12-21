@@ -13,7 +13,8 @@
     "run_worker_first": true,
     "html_handling": "none"
   },
-  "vars": { "HOME_DECK": "demo" },
+  // LIVE_ENABLED="0" 为直播紧急停用（Worker 层直接 503，不触达 DO）；LIVE_ADMIN_SECRET 用 `wrangler secret put` 设置，不写在这里。
+  "vars": { "HOME_DECK": "demo", "LIVE_ENABLED": "1", "LIVE_ALLOWED_ORIGINS": "http://127.0.0.1:4320,http://localhost:4320" },
   "durable_objects": {
     "bindings": [
       { "name": "SYNC_ROOM", "class_name": "SyncRoom" },
@@ -27,7 +28,7 @@
   "env": {
     "official": {
       "name": "talk-deck-official",
-      "vars": { "HOME_DECK": "" },
+      "vars": { "HOME_DECK": "", "LIVE_ENABLED": "1", "LIVE_ALLOWED_ORIGINS": "https://slide.zuoluo.tv" },
       "routes": [{ "pattern": "slide.zuoluo.tv", "custom_domain": true }],
       "durable_objects": {
         "bindings": [

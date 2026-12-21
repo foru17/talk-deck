@@ -60,8 +60,9 @@ export default {
     const live = url.pathname.match(/^\/api\/live\/([\w-]+)\/(?:ws|state)$/);
     if (live) {
       const response = await config(live[1]);
-      if (!response.ok || (await response.json().catch(() => null))?.features?.live !== true) return missing();
-      return handleLive(request, env, live[1]);
+      const deck = response.ok ? await response.json().catch(() => null) : null;
+      if (deck?.features?.live !== true) return missing();
+      return handleLive(request, env, live[1], deck.live);
     }
 
     const deck = url.pathname.match(/^\/d\/([\w-]+)\/(.*)$/);
