@@ -3,7 +3,7 @@ import { DurableObject } from 'cloudflare:workers';
 const NICK_MAX = 20, TEXT_MAX = 200, FRAME_MAX_BYTES = 1024;
 const PUBLIC_CONN_MAX = 300, ADMIN_CONN_MAX = 3, ADMIN_PENDING_MAX = 5, PER_IP_CONN_MAX = 150;
 const SESSION_CONN_TOTAL_MAX = 20_000, SESSION_MSG_TOTAL_MAX = 1_000_000;
-const ADMIN_HANDSHAKE_MAX = 200, RESET_MAX_PER_DAY = 3, PUBLIC_HELLO_TIMEOUT_MS = 10_000;
+const RESET_MAX_PER_DAY = 3, PUBLIC_HELLO_TIMEOUT_MS = 10_000;
 const SESSION_WRITE_BUDGET = 100_000, ADMIN_OPS_MAX = 20_000;
 const PER_CONN_MSG = 10, CONN_WINDOW_MS = 10_000, RATE_STRIKES = 2, ROOM_MSG_PER_SEC = 100;
 const SAY_PER_VID = 1, SAY_WINDOW_MS = 5000, SAY_LONG_MAX = 20, SAY_LONG_MS = 600_000;
@@ -104,7 +104,6 @@ export class LiveRoom extends DurableObject {
       connections: 0, frames: 0, writes: 0, ops: 0, epoch: 0, banEpoch: 0,
       onscreen: null, pinned: null, rules: null, tokens: ROOM_SAY_BURST, refill: 0,
     };
-    this.meta.adminHandshakes ??= 0;
     this.meta.resets ??= 0;
     this.frames = this.meta.frames;
     this.inbound = [];
@@ -184,8 +183,9 @@ export class LiveRoom extends DurableObject {
     const admin = url.searchParams.get('admin') === '1';
     const ipHash = admin ? null : await hashIP(m.salt, request.headers.get('CF-Connecting-IP') || 'unknown');
     if (m !== this.meta || this.expired()) return fail('closed', 410);
-    if (admin ? m.adminHandshakes >= ADMIN_HANDSHAKE_MAX :
-        m.connections >= SESSION_CONN_TOTAL_MAX || this.exhausted()) return fail('budget', 429);
+    // 管理握手没有累计预算：认证前可扣减的计数会被匿名请求耗尽、把合法管理员锁在门外。
+    // 管理握手由 ADMIN_PENDING_MAX、5 秒认证超时、单次尝试与 Worker 入口 API_RL 约束，且不写存储。
+    if (!admin && (m.connections >= SESSION_CONN_TOTAL_MAX || this.exhausted())) return fail('budget', 429);
     let pending = 0, count = 0, sameIP = 0;
     for (const [, a] of this.peers()) {
       if (a.role === 'admin') {
@@ -200,10 +200,7 @@ export class LiveRoom extends DurableObject {
     const first = !m.deadline;
     const alarm = first && this.ctx.storage.setAlarm(m.deadline = Date.now() + ROOM_TTL_MS);
     if (admin) {
-      m.adminHandshakes++;
-      // This checkpoint is paid for by the independent handshake budget.
-      m.frames = this.frames;
-      this.kv.put('meta', m);
+      if (first) { m.frames = this.frames; this.kv.put('meta', m); }
     } else {
       m.connections++;
       this.save(first ? 1 : 0);
@@ -430,7 +427,7 @@ export class LiveRoom extends DurableObject {
       // Drop old public attachments so a late close/wake cannot restore exhausted counters.
       this.meta = {
         ...m, resets: m.resets + 1, deadline: now + ROOM_TTL_MS, salt: crypto.randomUUID(),
-        open: false, blocked: false, connections: 0, frames: 0, writes: 0, adminHandshakes: 0,
+        open: false, blocked: false, connections: 0, frames: 0, writes: 0,
         epoch: m.epoch + 1, banEpoch: m.banEpoch + 1, rules: null, onscreen: null, pinned: null,
         tokens: ROOM_SAY_BURST, refill: 0, ops: m.ops + 1,
       };

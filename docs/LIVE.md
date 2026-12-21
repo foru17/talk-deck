@@ -55,7 +55,7 @@
 - `{"t":"rules","blockPatterns":["示例"]}` 替换规则，空数组清空。仅对后续正文做大小写不敏感的字面量包含匹配，不执行正则。
 - `{"t":"mod","op":"approve","id":"…"}` 通过待审留言。show / pin 只接受已通过留言。hide / unpin 需传当前对应的 ID。reject / remove 同步撤下该条上屏和置顶。ban 移除该条并封禁作者。已发给客户端的历史数据无法收回。
 - `{"t":"room","op":"close"}` 关闭新发言，open 重新开放。clear 清空当前留言、上屏和置顶，保留开关、封禁和规则。clear 仅切换留言存储前缀，计数与到期时间不变。
-- `{"t":"room","op":"reset"}` 仅限已认证管理员。即使公共预算已耗尽，也可清库并重新计时 24 小时。房间关闭发言，恢复 deck 规则，解除封禁，刷新 salt 和发言窗口，清零公共计数与管理握手次数。公共连接断开后可重连。管理操作数、重置次数和最低 key 版本跨 reset 保留。自上次到期清库以来最多重置 3 次，第 4 次返回 budget。
+- `{"t":"room","op":"reset"}` 仅限已认证管理员。即使公共预算已耗尽，也可清库并重新计时 24 小时。房间关闭发言，恢复 deck 规则，解除封禁，刷新 salt 和发言窗口，清零公共计数。公共连接断开后可重连。管理操作数、重置次数和最低 key 版本跨 reset 保留。自上次到期清库以来最多重置 3 次，第 4 次返回 budget。
 - `{"t":"ping"}` 返回 `{"t":"pong"}`，计入入站限额。所有当前连接均完成身份握手后可另用纯文本 `ping` 获取纯文本 `pong`。这是 [Cloudflare 自动回复](https://developers.cloudflare.com/durable-objects/api/state/#setwebsocketautoresponse)，无需唤醒房间。运行时只提供最近回复时间，无法对这种传输心跳逐帧计数。存在待握手连接时停用自动回复，客户端可始终使用 JSON ping。
 - `{"t":"err","code":"…"}` 取值为 rate（限流）、closed（关闭）、full（配额已满）、banned（封禁）、too_long（正文超长）、auth（无权限）、bad（非法帧或操作）、budget（场次预算耗尽）。
 
@@ -67,7 +67,6 @@
 | FRAME_MAX_BYTES | 入站 1024 UTF-8 字节，先检查再解析，拒绝二进制 |
 | PUBLIC_CONN_MAX / PER_IP_CONN_MAX | 公共并发 300，单 IP 150，含等待 hello 的连接 |
 | PUBLIC_HELLO_TIMEOUT_MS | 公共连接 10,000 毫秒内未完成 hello 则断开，不计入在线人数 |
-| ADMIN_HANDSHAKE_MAX | 每场 200 次管理握手，含后续认证失败，独立于公共 IP、连接、帧和写入预算 |
 | RESET_MAX_PER_DAY | 每个到期周期最多 3 次，只有 alarm 到期清库才归零 |
 | ADMIN_CONN_MAX / ADMIN_PENDING_MAX / AUTH_TIMEOUT_MS | 已认证 3，待认证 5，独立于公开配额，认证期限 5000 毫秒 |
 | SESSION_CONN_TOTAL_MAX | 每场公共连接累计升级成功 20,000 次，含重连 |
@@ -82,7 +81,7 @@
 | SECRET_MIN_BYTES / KEY_TTL_SEC | secret 至少 32 字节，key 剩余有效期最多 24 小时 |
 | IP_HASH_BYTES / ROOM_TTL_MS | IP 摘要保留 16 字节，首个连接或 reset 后 24 小时绝对到期 |
 
-管理连接保留单连接速率限制。公共入站帧在解析前计数，包含无效 JSON、重复 hello 和 JSON ping。这些帧本身不写 SQLite。连接身份和窗口随 attachment 恢复，房间累计帧数在连接变化和业务写入时随 meta 保存。留言、发言窗口、封禁和 meta 使用 [SQLite 同步 KV](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/#synchronous-kv-api)。写预算按业务行的写入和删除预扣，管理握手使用独立预算。余量不足时关闭留言并返回 budget，管理员仍可认证并 reset。alarm 到期断开所有连接并清除业务数据和全部计数，仅保留独立的 minKeyVersion。
+管理连接保留单连接速率限制。公共入站帧在解析前计数，包含无效 JSON、重复 hello 和 JSON ping。这些帧本身不写 SQLite。连接身份和窗口随 attachment 恢复，房间累计帧数在连接变化和业务写入时随 meta 保存。留言、发言窗口、封禁和 meta 使用 [SQLite 同步 KV](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/#synchronous-kv-api)。写预算按业务行的写入和删除预扣。管理握手不设累计预算、不写存储（防止匿名握手把合法管理员锁在门外），由同时待认证 5 个、5 秒超时、单次尝试和入口限速约束。余量不足时关闭留言并返回 budget，管理员仍可认证并 reset。alarm 到期断开所有连接并清除业务数据和全部计数，仅保留独立的 minKeyVersion。
 
 入口 [API_RL](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/) 在访问 DO 前运行，拒绝或调用异常返回 429，本地无绑定时跳过。各 Cloudflare 节点近似计数，场馆共享出口的管理员和观众共用同一 IP 额度。应用计数无法限制到达 Worker 的 HTTP 请求数、平台直接回复的传输心跳或全部账单费用。上线前确认账号已设置用量告警，并在入口限制异常请求。
 

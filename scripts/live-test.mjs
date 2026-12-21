@@ -508,12 +508,16 @@ async function boundaries() {
     await live.webSocketMessage(manager, JSON.stringify(room(op)));
   }
   assert.equal(alarms.length, 1);
-  live.meta.adminHandshakes = 199;
-  assert.equal((await upgrade(1, '::1', '?admin=1')).status, 101);
+  let adminWrites = writes;
+  for (let i = 0; i < 250; i++) {
+    assert.equal((await upgrade(1, '::1', '?admin=1')).status, 101);
+    const p = peers.pop(); p.close(); live.webSocketClose(p, 1000);
+  }
+  assert.equal(writes, adminWrites);
   live = new LiveRoom(ctx, {});
-  assert.equal((await upgrade(1, '::1', '?admin=1')).status, 429);
+  await authenticate(signed(Math.floor(clock.now / 1000) + 600));
   assert.equal((await upgrade(1)).status, 101);
-  pass('first admin starts 24h · open/close/clear do not extend · admin handshake 201 rejected');
+  pass('first admin starts 24h · open/close/clear do not extend · 250 anonymous admin handshakes write nothing and do not lock out the real admin');
 
   fresh();
   assert.equal((await upgrade(1)).status, 101);
@@ -568,7 +572,6 @@ async function boundaries() {
   live = new LiveRoom(ctx, {});
   assert.equal(live.meta.deadline, 0);
   assert.equal(live.meta.resets, 0);
-  assert.equal(live.meta.adminHandshakes, 0);
   await authenticate(stillValid, false);
   assert.equal(alarms.at(-1), clock.now + day);
   pass('alarm disconnects and erases session · counters restart · unexpired revoked key denied after wake');

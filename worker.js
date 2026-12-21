@@ -86,7 +86,7 @@ export default {
     if (m) {
       if (env.SYNC_ENABLED === '0') return new Response('disabled', { status: 503 });
       if (!allowedOrigin(request, env)) return new Response('forbidden', { status: 403 });
-      if (request.headers.get('Upgrade') !== 'websocket') return new Response('expected websocket', { status: 426 });
+      if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') return new Response('expected websocket', { status: 426 });
       return env.SYNC_ROOM.get(env.SYNC_ROOM.idFromName(m[1])).fetch(request);
     }
     const asset = path => serveAsset(env, new Request(new URL(path, url), request));

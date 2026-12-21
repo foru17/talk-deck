@@ -86,7 +86,7 @@ async function boundaries() {
   check('SYNC_ENABLED=0 两条路由均在访问 DO 前返回 503', true);
   const config = JSON.parse(readFileSync(ROOT + 'wrangler.jsonc', 'utf8').replace(/^\s*\/\/.*$/gm, ''));
   for (const env of [config, config.env.official]) {
-    assert.deepEqual(env.ratelimits, [{ name: 'API_RL', namespace_id: '1001', simple: { limit: 60, period: 60 } }]);
+    assert.deepEqual(env.ratelimits, [{ name: 'API_RL', namespace_id: '1001', simple: { limit: 600, period: 60 } }]);
   }
   assert.equal(config.env.official.workers_dev, false);
   assert.equal(config.env.official.preview_urls, false);
@@ -98,7 +98,7 @@ async function boundaries() {
     assert.equal((await worker.fetch(req, { API_RL: { limit() { throw Error(); } } })).status, 429);
   }
   assert.deepEqual(keys, [ip, ip, ip, ip]);
-  check('API_RL 60/60s · 两个同步入口和直播 ws/state 同 IP 超限或异常返回 429', true);
+  check('API_RL 600/60s · 两个同步入口和直播 ws/state 同 IP 超限或异常返回 429', true);
 }
 await boundaries();
 
