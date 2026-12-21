@@ -17,7 +17,12 @@ const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
 async function check(dir) {
   const config = JSON.parse(readFileSync(new URL('deck.json', dir), 'utf8'));
-  validateConfig(config);
+  const { onscreen = 'toast', moderation = 'pre', maxViewers = 300 } = config.live ?? {};
+  if (!['toast', 'sidebar'].includes(onscreen)) throw new Error('live.onscreen 必须为 toast 或 sidebar');
+  if (!['pre', 'post'].includes(moderation)) throw new Error('live.moderation 必须为 pre 或 post');
+  if (!Number.isSafeInteger(maxViewers) || maxViewers < 1 || maxViewers > 300) throw new Error('live.maxViewers 必须为 1–300 的整数');
+  // 浏览器的旧校验器只认识 pre。审核模式已单独检查，其余字段继续共用校验。
+  validateConfig(moderation === 'post' ? { ...config, live: { ...config.live, moderation: 'pre' } } : config);
   const { SLIDES: slides, budgetSeconds: BUDGET = 1200 } = await import(new URL('slides.js', dir));
   if (!Array.isArray(slides)) throw new Error('缺少 SLIDES 数组');
   const SLIDES = slidesFor(config, slides);

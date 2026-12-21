@@ -21,7 +21,7 @@
     "presenter": true,
     "remote": true,
     "opener": true,
-    "live": false
+    "live": true
   },
   "live": {
     "chat": true,

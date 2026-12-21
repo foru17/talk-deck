@@ -41,6 +41,7 @@ npm run dev          # npx wrangler dev --local --port 4320
 | F | 全屏 |
 | P | 演示模式 |
 | M | 当前页所有视频开 / 关声音 |
+| L | 打开观众留言二维码（需开启直播） |
 | 空格（开场页） | 播放 / 暂停开场片 |
 
 工具栏的「副屏」打开讲者视图，「手机」弹出二维码。触屏左右滑动也能翻页。URL 带 `#页id` 可直接定位到某页。
@@ -69,7 +70,7 @@ npm run check
 
 - `meta.title` 必填。工具栏和网页标题读取 `meta`，可用 `ogImage` 指定分享图片。封面的标题、活动、副标题、讲者、角色以及自我介绍页的姓名默认取自 `meta`，页面可单独覆盖。`date`、`time` 用于讲稿导出。
 - `brand` 是可选的每页角标。所有素材用相对当前 deck 的路径，如 `assets/logo.svg`。
-- `features` 的值须为布尔值。`toc`、`notes` 控制投屏页按钮及 G、N 快捷键，`presenter`、`remote` 控制副屏和手机入口。`opener: false` 会从投屏、讲者视图和时间线跳过开场片。`live` 默认关闭，当前只预留接口。
+- `features` 的值须为布尔值。`toc`、`notes` 控制投屏页按钮及 G、N 快捷键，`presenter`、`remote` 控制副屏和手机入口。`opener: false` 会从投屏、讲者视图和时间线跳过开场片。`live` 控制直播入口，省略时关闭。
 - `slides.js` 导出 `SLIDES`、`QA` 和 `budgetSeconds`（整场上限，默认 1200 秒）。文件头列出了版式的字段。
 
 ### 改一页
@@ -150,6 +151,28 @@ node scripts/script.mjs demo    # 生成 SCRIPT.md：按章节的完整口播稿
 - 手机：点「手机」扫码，手机上是大字提词 + 上一页 / 下一页按钮。需要部署到 HTTPS 域名。
 - 投屏页按 slug 在本地保存随机配对码。讲者链接 `/d/<slug>/presenter?pair=…` 和手机链接 `/d/<slug>/remote?pair=…` 指向同一个自适应页面。
 
+## 直播模式
+
+在 `deck.json` 设置 `features.live: true`，保留 `live.chat: true`。demo 已开启入口，新房间默认关闭留言。纯静态预览不提供直播服务。
+
+1. 本地使用以下命令创建临时密钥文件（已有文件时请保留原值）。先启动服务，在另一个终端签发管理链接。两个进程必须使用同一串密钥。
+
+   ```bash
+   (umask 077; set -C; printf 'LIVE_ADMIN_SECRET=%s\n' "$(openssl rand -hex 32)" > .dev.vars)
+   npm run dev
+   # 另一个终端，在项目根目录
+   source .dev.vars
+   LIVE_ADMIN_SECRET="$LIVE_ADMIN_SECRET" node scripts/live-key.mjs demo
+   ```
+
+2. 将输出的第二行路径接到 `http://127.0.0.1:4320` 后打开，点击「开启留言」。管理链接默认有效 8 小时，页面读取后清除片段，刷新需重新输入密钥。不要公开管理链接、签名密钥或提交 `.dev.vars`。线上用 HTTPS，在 Worker 设置同名 secret，将实际 Origin 加入 `LIVE_ALLOWED_ORIGINS`。
+3. 在投屏页按 **L** 或点「直播」，观众扫码打开 `/d/demo/live`。真机需使用观众可访问的地址。讲者副屏只读显示当前上屏和最近 5 条已通过留言。
+4. 推荐 `live.moderation: "pre"`，审核通过后可上屏或置顶。`post` 先发后审，目前投屏与讲者视图的共享配置校验仍只支持 `pre`。规则按字面匹配，命中后转入待审。`live.onscreen` 可选底部浮层 `toast` 或右栏 `sidebar`。「撤下」只结束上屏，「清屏」清空队列和上屏、置顶，已发送至观众设备的内容无法收回。
+
+**合规与费用**　用 `live.notice` 告知观众审核方式、公开展示范围、留存时间和发布要求。首次开放后 24 小时到期清库，重置不延长时限。每场最多 300 个公开连接（含投屏和讲者），可用 `live.maxViewers` 下调。累计连接 5000 次、入站 100 万帧、写入预算 10 万行、有效管理操作 2 万次。应用配额无法限制全部平台费用，上线前配置用量告警。详见 [直播协议与硬上限](docs/LIVE.md#硬上限)。
+
+紧急停用时先关闭留言、撤销管理链接，再将 Worker 变量 `LIVE_ENABLED=0` 发布。开关拦截新请求，已有连接需另行关闭。撤销后用更高的 `--ver` 重新签发，详见 [鉴权与运维](docs/LIVE.md#鉴权与运维)。
+
 ## 部署到 Cloudflare Workers
 
 `worker.js` 把 `site/` 当静态资源，并在 `/api/sync/<pair>`（兼容 `/sync/<pair>`）提供 WebSocket 中继（Durable Object，Hibernation 模式；每房间最多 8 个连接、单条消息 ≤ 512 字节、只转发翻页消息类型，**不要去掉这些限制**）。
@@ -194,7 +217,7 @@ site/
 scripts/check.mjs   逐个校验 deck
 scripts/script.mjs  按 slug 导出讲稿
 worker.js           路由与 SyncRoom
-src/live-room.js    LiveRoom 接口占位
+src/live-room.js    直播房间、鉴权与审核
 ```
 
 ## 用 AI 改这份模板
