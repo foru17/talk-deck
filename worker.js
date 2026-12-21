@@ -56,6 +56,23 @@ export class SyncRoom extends DurableObject {
   webSocketError(ws) { try { ws.close(1011, 'error'); } catch {} }
 }
 
+const PAGE_CSP = "default-src 'self'; connect-src 'self' ws: wss:; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-src 'self'; frame-ancestors 'self'";
+
+async function serveAsset(env, request) {
+  const response = await env.ASSETS.fetch(request);
+  if (!response.headers.get('Content-Type')?.startsWith('text/html')) return response;
+  const page = new Response(response.body, response);
+  const path = new URL(request.url).pathname;
+  if (path === '/engine/admin.html' || path === '/engine/live.html') {
+    page.headers.set('X-Frame-Options', 'DENY');
+    page.headers.set('Referrer-Policy', 'no-referrer');
+  } else {
+    page.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+    page.headers.set('Content-Security-Policy', PAGE_CSP);
+  }
+  return page;
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -72,7 +89,7 @@ export default {
       if (request.headers.get('Upgrade') !== 'websocket') return new Response('expected websocket', { status: 426 });
       return env.SYNC_ROOM.get(env.SYNC_ROOM.idFromName(m[1])).fetch(request);
     }
-    const asset = path => env.ASSETS.fetch(new Request(new URL(path, url), request));
+    const asset = path => serveAsset(env, new Request(new URL(path, url), request));
     const config = slug => env.ASSETS.fetch(new URL(`/d/${slug}/deck.json`, url));
     const missing = () => new Response('找不到演讲，请检查地址和 deck.json。', {
       status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8' },
@@ -92,6 +109,10 @@ export default {
       return handleLive(request, env, live[1], deck.live);
     }
 
+    if (/^\/d\/[\w-]+$/.test(url.pathname)) {
+      url.pathname += '/';
+      return Response.redirect(url, 301);
+    }
     const deck = url.pathname.match(/^\/d\/([\w-]+)\/(.*)$/);
     if (deck) {
       const [, slug, file] = deck;
@@ -101,6 +122,6 @@ export default {
       if (file === 'presenter' || file === 'remote') return asset('/engine/presenter.html');
       if (file === 'live' || file === 'admin') return asset(`/engine/${file}.html`);
     }
-    return env.ASSETS.fetch(request);
+    return serveAsset(env, request);
   },
 };
