@@ -8,13 +8,14 @@ const labels = { pending: '待审', approved: '已通过', rejected: '未通过'
 function audience({ slug, live }) {
   $('#notice').textContent = live.notice?.trim() || '留言经主持人审核后可能展示在大屏上，24 小时后自动删除。请勿发布违法或侵权内容。';
   const prefix = 'deck-live:' + slug + ':';
+  const nickname = value => [...value.trim()].slice(0, 20).join('');
   function save(name, value) {
     try { localStorage.setItem(prefix + name, value); } catch {}
   }
   let vid, name = '', sending = false, latest;
   try {
     vid = localStorage.getItem(prefix + 'vid') || undefined;
-    nick.value = name = localStorage.getItem(prefix + 'nick') || '';
+    nick.value = name = nickname(localStorage.getItem(prefix + 'nick') || '');
   } catch {}
 
   function count() {
@@ -23,7 +24,7 @@ function audience({ slug, live }) {
     $('#left').classList.toggle('danger', left < 0);
   }
   input.oninput = count;
-  nick.onchange = () => save('nick', nick.value.trim());
+  nick.onchange = () => save('nick', nickname(nick.value));
   function finish(error = '') {
     sending = false;
     send.disabled = input.readOnly = nick.readOnly = false;
@@ -77,7 +78,7 @@ function audience({ slug, live }) {
     sending = send.disabled = input.readOnly = nick.readOnly = true;
     feedback.textContent = '';
     // 昵称只在 hello 生效，改名时用同一个 vid 重新握手再发。
-    const next = [...nick.value.trim()].slice(0, 20).join('');
+    const next = nickname(nick.value);
     save('nick', next);
     nick.value = next;
     if (name !== next) {
