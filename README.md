@@ -187,7 +187,7 @@ node scripts/script.mjs demo    # 生成 SCRIPT.md：按章节的完整口播稿
 
 1. 不需要手机遥控时，优先只部署静态站点（见本节末尾），不开 Durable Object，就没有按量计费风险。
 2. 启用中继或直播前，先在 Cloudflare 后台确认 Billing 用量告警已配置。告警不会自动停止消费，休眠也无法免去全部消息费用。
-3. 默认环境与 official 都绑定 `API_RL`（命名空间 `1001`）。`/api/sync/<pair>`、`/sync/<pair>` 和 `/api/live/*` 共用每 IP 每 60 秒 60 次的入口限速，超限返回 429。共享出口的观众和管理员共用这一额度，建议分批扫码。该[限速绑定](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/)按 Cloudflare 节点近似计数。建议另在 zone 为 `/api/*` 和兼容路径 `/sync/*` 配置 [WAF 限速规则](https://developers.cloudflare.com/waf/rate-limiting-rules/)。
+3. 默认环境与 official 都绑定 `API_RL`（命名空间 `1001`）。`/api/sync/<pair>`、`/sync/<pair>` 和 `/api/live/*` 共用每 IP 每 60 秒 600 次的入口限速（只计握手和 /state 请求，不计 WS 消息），超限返回 429。会场共用出口时约可容纳 300 人在一分钟内同时扫码。该[限速绑定](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/)按 Cloudflare 节点近似计数。建议另在 zone 为 `/api/*` 和兼容路径 `/sync/*` 配置 [WAF 限速规则](https://developers.cloudflare.com/waf/rate-limiting-rules/)。
 4. 中继是公开端点：任何拿到配对码的人都能翻你的页。中继只转发翻页协议的几种消息（`goto` / `nav` / `opener` / `hello`，≤ 512 字节），不能当通用消息通道用；讲完可以 `npx wrangler delete` 或停掉 Worker。
 
 **讲稿是公开的**：`slides.js` 里的口播、台上动作和 QA 会随站点一起发布，任何人打开 `/d/<slug>/presenter` 都能看到。别把内部数据、未公开信息写进讲稿；需要保密就只在本地放映。

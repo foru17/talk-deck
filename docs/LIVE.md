@@ -12,7 +12,7 @@
 | `LIVE_ADMIN_SECRET` | Worker secret，至少 32 个随机字节，签发端使用完全相同的 UTF-8 字符串 |
 | `LIVE_ENABLED` | 字符串 `"0"` 使入口直接返回 503，不访问 DO |
 | `SYNC_ENABLED` | 字符串 `"0"` 使两个翻页中继入口返回 503 |
-| `API_RL` | 按 CF-Connecting-IP 共用每 60 秒 60 次的入口限速，覆盖直播所有请求及两个翻页握手入口 |
+| `API_RL` | 按 CF-Connecting-IP 共用每 60 秒 600 次的入口限速，覆盖直播所有请求及两个翻页握手入口 |
 | `ALLOWED_ORIGINS` | 翻页与直播 WebSocket 共用，逗号分隔的完整 Origin，含协议和非默认端口，无路径或尾斜杠。示例 `https://talk.example.org,http://127.0.0.1:8810` |
 
 可省略 `live`。以下为默认值。
