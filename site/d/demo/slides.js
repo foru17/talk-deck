@@ -1,10 +1,9 @@
 // 演讲、目录、提词和讲稿共用这份数据。复制一页后先改 id，调整顺序只需移动数组元素。
-// TALK 中 title / subtitle / speaker / event 用于标题和工具栏，date / time 用于讲稿。
-// budgetSeconds 为整场秒数上限，默认 1200。可选 brand: { logo: 'assets/placeholder-logo.svg', text: '团队名称' }。
+// deck.json 的 meta 提供封面与讲者的默认信息。budgetSeconds 为整场秒数上限。
 // 页字段：id 为唯一英文锚点，chapter 为章名，seconds 为本页秒数，layout 为版式名，title 用于页眉和目录。
 // dark: true 固定深色，false 跟随全局主题。opener / cover / end 默认深色，不显示公共页眉。
 // say 写能直接念的原话，do 写动作和停顿，next 写通往下一页的最后一句，末页留空显示 QA。
-// data 只写纯文本和相对 site/ 的素材路径，不写 HTML。图可加 alt。列表项、before / after 和链接可加 step。
+// data 只写纯文本和相对本 deck 目录 的素材路径，不写 HTML。图可加 alt。列表项、before / after 和链接可加 step。
 // step 从 1 连续递增，同号同时出现。省略或 0 表示常显。data.step 控制主要文字或整组列表。
 // 版式示例（下方常量均为可替换的路径，logo 省略时取名称首字）：
 // opener     { src, poster, label: '播放', hint: '有声', caption: '提示', step: 1 }  // step 控制可选字幕
@@ -23,15 +22,7 @@
 // barStats   { value, label, items: [{ label, value, percent: 50 }] }  // percent 为 0–100 的条长
 // checklist  { items: [{ label, text }] }
 
-export const TALK = {
-  title: '示例：如何用 AI 把一个小产品做完并发布',
-  subtitle: '从一段会议记录到一份可交付的清单',
-  speaker: '你的名字',
-  event: '示例分享',
-  date: '示例日期',
-  time: '示例时间',
-  budgetSeconds: 1200,
-};
+export const budgetSeconds = 1200;
 
 const avatar = 'assets/placeholder-avatar.svg';
 const logo = 'assets/placeholder-logo.svg';
@@ -52,10 +43,10 @@ export const SLIDES = [
     next: '今天我们就从散会后的这几分钟讲起。',
   },
   {
-    id: 'cover', chapter: '开场', seconds: 30, layout: 'cover', title: TALK.title,
+    id: 'cover', chapter: '开场', seconds: 30, layout: 'cover', // 标题默认取 meta.title
     data: {
-      event: TALK.event, headline: '如何用 AI 把一个小产品', highlight: '做完并发布',
-      subtitle: TALK.subtitle, speaker: TALK.speaker, role: '产品设计与开发', avatar, image: shot, alt: '示例产品概览',
+      headline: '如何用 AI 把一个小产品', highlight: '做完并发布',
+      avatar, image: shot, alt: '示例产品概览',
     },
     say: '大家好，我是你的名字。今天我会用一个虚构的例子，带大家走一遍从想法到发布的过程。',
     do: '面向观众，指向右侧的产品示意图。',
@@ -63,7 +54,7 @@ export const SLIDES = [
   },
   {
     id: 'profile', chapter: '开场', seconds: 35, layout: 'profile', title: '我的工作从整理记录开始',
-    data: { name: TALK.speaker, avatar, bio: '喜欢把每天重复做的事，变成顺手的小工具。', platforms: [
+    data: { avatar, bio: '喜欢把每天重复做的事，变成顺手的小工具。', platforms: [
       { name: '示例笔记', value: '10', unit: '篇示例', logo },
       { name: '原型库', value: '5', unit: '个示例', step: 1 },
       { name: '试用区', value: '2', unit: '组示例', step: 1 },

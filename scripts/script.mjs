@@ -1,9 +1,17 @@
-// 从 site/slides.js 生成完整讲稿 SCRIPT.md：node scripts/script.mjs
-import { writeFileSync } from 'node:fs';
-const { SLIDES, TALK, QA } = await import('../site/slides.js');
+// 从指定 deck 生成完整讲稿 SCRIPT.md：node scripts/script.mjs [slug]
+import { readFileSync, writeFileSync } from 'node:fs';
+import { validateConfig, slidesFor } from '../site/engine/config.js';
+const slug = process.argv[2] ?? 'demo';
+if (!/^[\w-]+$/.test(slug)) throw new Error('slug 不合法');
+const dir = new URL(`../site/d/${slug}/`, import.meta.url);
+const config = JSON.parse(readFileSync(new URL('deck.json', dir), 'utf8'));
+validateConfig(config);
+const { meta } = config;
+const { SLIDES: slides, budgetSeconds = 1200, QA = [] } = await import(new URL('slides.js', dir));
+const SLIDES = slidesFor(config, slides);
 const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 const total = SLIDES.reduce((a, s) => a + s.seconds, 0);
-let out = `# ${TALK.title} · 完整讲稿\n\n${[TALK.event, TALK.date, TALK.time].filter(Boolean).join(' · ')} · ${SLIDES.length} 页 · ${mmss(total)}（上限 ${mmss(TALK.budgetSeconds ?? 1200)}）\n`;
+let out = `# ${meta.title} · 完整讲稿\n\n${[meta.event, meta.date, meta.time].filter(Boolean).join(' · ')} · ${SLIDES.length} 页 · ${mmss(total)}（上限 ${mmss(budgetSeconds)}）\n`;
 let t = 0, ch = null;
 SLIDES.forEach((s, i) => {
   if (s.chapter !== ch) {

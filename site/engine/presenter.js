@@ -1,8 +1,9 @@
-import { SLIDES, QA, TALK } from './slides.js';
-import { esc } from './shared.js';
-import { pair } from './sync.js';
+import { loadDeck } from '/engine/load.js';
+import { esc } from '/engine/shared.js';
+import { pair } from '/engine/sync.js';
 
-document.title = `讲者视图 · ${TALK.title}`;
+const { config, SLIDES, QA, base, slug } = await loadDeck();
+document.title = `讲者视图 · ${config.meta.title}`;
 const $ = (s) => document.querySelector(s);
 const channel = pair('presenter');
 const PHONE = matchMedia('(max-width: 700px) and (max-aspect-ratio: 1/1)');
@@ -93,7 +94,7 @@ function thumb(frameSel, boxSel, slide) {
   f.hidden = !slide;
   if (!slide) { if (!box.querySelector('span')) box.insertAdjacentHTML('beforeend', '<span>没有下一页了</span>'); return; }
   box.querySelector('span')?.remove();
-  if (!f.src) f.src = `index.html?preview=1#${slide.id}`;
+  if (!f.src) f.src = `${base}?preview=1#${slide.id}`;
   else if (f.contentWindow) f.contentWindow.location.hash = slide.id;
   f.style.transform = `scale(${box.clientWidth / 1440})`;
 }
@@ -120,7 +121,7 @@ channel.on((m) => {
   stepInfo = m.steps ? ` · 分步 ${m.step}/${m.steps}` : '';
   go(m.index, false);
 });
-$('#open').onclick = () => window.open(`index.html?pair=${channel.id}#${SLIDES[index].id}`, 'deck-main');
+$('#open').onclick = () => window.open(`${base}?pair=${channel.id}#${SLIDES[index].id}`, `deck-main-${slug}`);
 $('#prev').onclick = () => nav(-1);
 // 手机上保持亮屏（翻页时顺手申请）
 let wake = null;

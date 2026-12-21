@@ -9,10 +9,9 @@
 <meta property="og:description" content="演讲副标题">
 <title>演讲标题 · 讲者</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%231254a0'/%3E%3Cstop offset='1' stop-color='%23057468'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='20' fill='url(%23g)'/%3E%3Cpath d='M18 44 28 24l7 11 5-6 8 15z' fill='white'/%3E%3C/svg%3E">
-<script>try{const t=localStorage.getItem('deck-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
-<link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="layouts.css">
-<script type="module" src="app.js"></script>
+<link rel="stylesheet" href="/engine/style.css">
+<link rel="stylesheet" href="/engine/layouts.css">
+<script type="module" src="/engine/app.js"></script>
 </head>
 <body class="deck">
 <a class="skip" href="#stage">跳到分享内容</a>
@@ -32,7 +31,7 @@
   <div class="chapter" id="chapter"></div>
   <button id="prev" aria-label="上一页"></button><button id="page" aria-label="当前页，点击打开目录"></button><button id="next" aria-label="下一页"></button>
 </footer>
-<div class="tip"><kbd>←</kbd><kbd>→</kbd> 翻页 · <kbd>G</kbd> 目录 · <kbd>N</kbd> 讲稿 · <kbd>D</kbd> 深浅色 · <kbd>F</kbd> 全屏 · <kbd>P</kbd> 演示</div>
+<div class="tip"><kbd>←</kbd><kbd>→</kbd> 翻页 · <span id="toc-tip"><kbd>G</kbd> 目录 ·</span> <span id="notes-tip"><kbd>N</kbd> 讲稿 ·</span> <kbd>D</kbd> 深浅色 · <kbd>F</kbd> 全屏 · <kbd>P</kbd> 演示</div>
 <div id="progress" aria-hidden="true"><span></span></div>
 <dialog id="remote" class="remote-dlg"><form method="dialog"><h3>手机扫码：提词 + 遥控翻页</h3><div id="remote-qr"></div><p class="remote-url" id="remote-url"></p><p class="remote-st">连接状态：<b id="remote-st">—</b> · 已连上的设备会跟着翻页</p><button>关闭</button></form></dialog>
 <aside id="notes" aria-label="讲稿"><div class="notes-top"><strong>讲稿</strong><button id="notes-close" aria-label="关闭讲稿">✕</button></div><div id="notes-body"></div></aside>

@@ -1,10 +1,12 @@
-import { TALK, SLIDES, QA } from './slides.js';
-import { esc } from './shared.js';
-import { layouts } from './layouts.js';
-import { icon } from './icons.js';
-import { pair } from './sync.js';
-import qrcode from './vendor/qrcode.mjs';
+import { loadDeck } from '/engine/load.js';
+import { esc } from '/engine/shared.js';
+import { layouts } from '/engine/layouts.js';
+import { icon } from '/engine/icons.js';
+import { pair } from '/engine/sync.js';
+import qrcode from '/engine/vendor/qrcode.mjs';
 
+const { config, SLIDES, QA, slug, base } = await loadDeck();
+const { meta, brand, features = {} } = config;
 const $ = (s, el = document) => el.querySelector(s);
 const stage = $('#stage');
 let index = 0;
@@ -17,26 +19,32 @@ const channel = PREVIEW ? { id: '', send() {}, on() {}, onOpen() {} } : pair('de
 function fmt(sec) { return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; }
 const starts = SLIDES.reduce((acc, _s, i) => { acc.push(i ? acc[i - 1] + SLIDES[i - 1].seconds : 0); return acc; }, []);
 
-const byline = [TALK.event, TALK.speaker].filter(Boolean).join(' · ');
-document.title = [TALK.title, TALK.subtitle, byline].filter(Boolean).join(' · ');
-$('.brand-copy').innerHTML = `${esc(TALK.title)}<small>${esc([TALK.subtitle, byline].filter(Boolean).join(' · '))}</small>`;
+const byline = [meta.event, meta.speaker].filter(Boolean).join(' · ');
+document.title = [meta.title, meta.subtitle, byline].filter(Boolean).join(' · ');
+$('.brand-copy').innerHTML = `${esc(meta.title)}<small>${esc([meta.subtitle, byline].filter(Boolean).join(' · '))}</small>`;
 $('.brand').hash = (SLIDES.find(s => s.layout === 'cover') || SLIDES[0]).id;
 $('meta[property="og:title"]').content = document.title;
-$('meta[name="description"]').content = $('meta[property="og:description"]').content = TALK.subtitle || TALK.title;
+$('meta[name="description"]').content = $('meta[property="og:description"]').content = meta.subtitle || meta.title;
+
+if (meta.ogImage) {
+  const image = document.createElement('meta');
+  image.setAttribute('property', 'og:image');
+  image.content = new URL(meta.ogImage, location.href).href;
+  document.head.append(image);
+}
 
 function render() {
   const s = SLIDES[index];
   const standalone = ['opener', 'cover', 'end'].includes(s.layout);
   const dark = s.dark ?? standalone;
   stage.className = `slide layout-${s.layout}${dark ? ' dark' : ''}`;
-  const brand = TALK.brand;
   const chrome = brand?.logo || brand?.text ? `<aside class="slide-brand">${brand.logo ? `<img src="${esc(brand.logo)}" alt="">` : ''}${esc(brand.text)}</aside>` : '';
   const head = standalone ? '' : `<header class="slide-head"><p class="chapter-tag">${esc(s.chapter)}</p><h2>${esc(s.title)}</h2></header>`;
   stage.innerHTML = `${chrome}${head}<div class="slide-body">${layouts[s.layout](s)}</div>`;
   $('#chapter').textContent = s.chapter;
   $('#progress span').style.width = `${((index + 1) / SLIDES.length) * 100}%`;
   if (location.hash.slice(1) !== s.id) history.replaceState(null, '', `${location.search}#${s.id}`);
-  renderNotes();
+  if (features.notes !== false) renderNotes();
   if (!PREVIEW) {
     const opener = stage.querySelector('video[data-opener]');
     if (opener) opener.preload = 'auto';
@@ -122,6 +130,7 @@ function renderNotes() {
 }
 
 function toc() {
+  if (features.toc === false) return;
   let ch = '';
   $('#toc-list').innerHTML = SLIDES.map((s, i) => {
     const head = s.chapter !== ch ? `<li class="toc-ch">${esc((ch = s.chapter))}</li>` : '';
@@ -191,9 +200,9 @@ addEventListener('mousemove', () => {
   if (!root.classList.contains('present') && !fsEl()) return;
   root.classList.add('peek'); clearTimeout(peekT); peekT = setTimeout(() => root.classList.remove('peek'), 2000);
 });
-$('#presenter-open').onclick = () => window.open(`presenter.html?pair=${channel.id}#${SLIDES[index].id}`, 'deck-presenter', 'width=1280,height=800');
+$('#presenter-open').onclick = () => window.open(`${base}presenter?pair=${channel.id}#${SLIDES[index].id}`, `deck-presenter-${slug}`, 'width=1280,height=800');
 $('#remote-open').onclick = () => {
-  const url = `${location.origin}/presenter.html?pair=${channel.id}#${SLIDES[index].id}`;
+  const url = `${location.origin}${base}remote?pair=${channel.id}#${SLIDES[index].id}`;
   const qr = qrcode(0, 'M'); qr.addData(url); qr.make();
   $('#remote-qr').innerHTML = qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
   $('#remote-url').textContent = url;
@@ -205,8 +214,18 @@ $('#theme').onclick = () => {
   const cur = document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
   const nextTheme = cur === 'dark' ? 'light' : 'dark';
   document.documentElement.dataset.theme = nextTheme;
-  try { localStorage.setItem('deck-theme', nextTheme); } catch {}
+  try { localStorage.setItem('deck-theme:' + slug, nextTheme); } catch {}
 };
+
+for (const key of ['toc', 'notes', 'presenter', 'remote']) {
+  if (features[key] !== false) continue;
+  $(`#${key}-open`).remove();
+  $(`#${key}-tip`)?.remove();
+}
+if (features.toc === false) {
+  $('#page').disabled = true;
+  $('#page').setAttribute('aria-label', '当前页');
+}
 
 document.addEventListener('keydown', (e) => {
   if (e.target.closest('input, textarea') || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -222,7 +241,7 @@ document.addEventListener('keydown', (e) => {
   else if (e.key === 'Home') go(0);
   else if (e.key === 'End') go(SLIDES.length - 1);
   else if (e.key.toLowerCase() === 'g') toc();
-  else if (e.key.toLowerCase() === 'n') $('#notes').toggleAttribute('open');
+  else if (e.key.toLowerCase() === 'n') $('#notes-open')?.click();
   else if (e.code === 'KeyF' || e.key.toLowerCase() === 'f') toggleFullscreen();
   else if (e.code === 'KeyP' || e.key.toLowerCase() === 'p') setPresent(!document.documentElement.classList.contains('present'));
   else if (e.key === 'Escape' && document.documentElement.classList.contains('present') && !document.querySelector('dialog[open]')) setPresent(false);

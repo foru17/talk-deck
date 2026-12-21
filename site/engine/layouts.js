@@ -1,5 +1,5 @@
-import { esc } from './shared.js';
-import { icon } from './icons.js';
+import { esc } from '/engine/shared.js';
+import { icon } from '/engine/icons.js';
 
 const reveal = ({ step }) => step ? ` data-s="${esc(step)}"` : '';
 const image = (src, alt = '') => `<img src="${esc(src)}" alt="${esc(alt)}">`;
