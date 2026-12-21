@@ -1,0 +1,5 @@
+{
+  "meta": { "title": "Invalid token fixture" },
+  "theme": { "tokens": { "accent": ["#123456", "url(invalid)"] } },
+  "features": { "live": false }
+}
