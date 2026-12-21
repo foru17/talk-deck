@@ -8,7 +8,7 @@ from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
 
-ORIGIN = f"http://127.0.0.1:{int(os.getenv('LIVE_PORT', '4320'))}"
+ORIGIN = os.getenv('LIVE_ORIGIN') or f"http://127.0.0.1:{int(os.getenv('LIVE_PORT', '4320'))}"
 DEMO = ORIGIN + "/d/demo/"
 SHOTS = Path(os.getenv("LIVE_SHOTS", ".wrangler/live-shots"))
 CHROME = Path.home() / ("Library/Caches/ms-playwright/chromium-1248/chrome-mac-arm64/"
@@ -91,7 +91,10 @@ def main(browser, key):
     expect(qr).to_be_visible()
     button(screen, "关闭").click()
     expect(screen.locator(".live-rail")).to_have_count(1)
-    assert len(live_urls()) == 3
+    for _ in range(50):
+        if len(live_urls()) >= 3: break
+        screen.wait_for_timeout(100)
+    assert len(live_urls()) == 3, live_urls()
     print("PASS  no automatic screen socket · L + button share one connection")
     screen.locator(".brand").click()
     expect(screen.locator(".layout-cover")).to_be_visible()
@@ -178,7 +181,7 @@ def main(browser, key):
 
     # One other viewer's question leaves an actionable pending card in the captures.
     audience.evaluate("""() => {
-      const ws = new WebSocket('ws://' + location.host + '/api/live/demo/ws');
+      const ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/api/live/demo/ws');
       ws.onopen = () => ws.send(JSON.stringify({t:'hello',role:'audience',nick:'小满'}));
       ws.onmessage = e => {
         if (JSON.parse(e.data).t === 'welcome')

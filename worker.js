@@ -57,12 +57,20 @@ export class SyncRoom extends DurableObject {
 }
 
 const PAGE_CSP = "default-src 'self'; connect-src 'self' ws: wss:; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-src 'self'; frame-ancestors 'self'";
+// 官网页允许 Cloudflare Web Analytics（zone 开了自动注入时）；引擎页一律 no-transform，不让边缘往演讲/管理页里注入任何脚本。
+const WWW_CSP = PAGE_CSP.replace("script-src 'self'", "script-src 'self' https://static.cloudflareinsights.com").replace("connect-src 'self'", "connect-src 'self' https://cloudflareinsights.com");
 
 async function serveAsset(env, request) {
   const response = await env.ASSETS.fetch(request);
   if (!response.headers.get('Content-Type')?.startsWith('text/html')) return response;
   const page = new Response(response.body, response);
   const path = new URL(request.url).pathname;
+  if (path.startsWith('/www/')) {
+    page.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+    page.headers.set('Content-Security-Policy', WWW_CSP);
+    return page;
+  }
+  page.headers.set('Cache-Control', 'no-cache, no-transform');
   if (path === '/engine/admin.html' || path === '/engine/live.html') {
     page.headers.set('X-Frame-Options', 'DENY');
     page.headers.set('Referrer-Policy', 'no-referrer');
