@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' ws: wss:; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+<meta name="color-scheme" content="light dark">
+<title>现场留言</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/engine/tokens.css">
+<link rel="stylesheet" href="/engine/style.css">
+<script type="module" src="/engine/live.js"></script>
+</head>
+<body class="live-ui audience">
+<header class="live-head">
+  <div class="live-meta"><strong>现场留言</strong><span id="viewers"></span><span id="status">连接中…</span></div>
+  <h1></h1>
+  <p id="notice"></p>
+</header>
+<main id="feed" aria-label="已通过留言" role="log"></main>
+<form id="compose">
+  <div class="live-meta"><label for="nick">昵称</label><input id="nick" placeholder="匿名" autocomplete="nickname">
+    <span>我的留言 <b id="mine" role="status">—</b></span></div>
+  <textarea id="message" rows="2" aria-label="留言" placeholder="写下你的问题或想法…" required></textarea>
+  <div class="live-meta"><span id="feedback" role="alert"></span><span id="left">剩余 200 字</span>
+    <button class="primary" disabled>发送</button></div>
+</form>
+</body>
+</html>

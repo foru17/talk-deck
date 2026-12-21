@@ -140,3 +140,40 @@ html.present .deck { cursor: none; }
 html.present.peek .deck { cursor: auto; }
 :root:fullscreen.peek .deck { cursor: auto; }
 .fs-toast { position: fixed; left: 50%; top: 18px; transform: translateX(-50%); z-index: 60; padding: 10px 16px; border-radius: var(--r-md); background: var(--ink); color: var(--bg); font-size: 13px; line-height: 1.45; box-shadow: var(--shadow-lg); max-width: min(560px, calc(100vw - 32px)); text-align: center; }
+
+/* 直播留言与审核 */
+.live-ui { font-size: 15px; overflow-wrap: anywhere; }
+.live-ui h1 { font-size: clamp(19px, 2vw, 25px); line-height: 1.4; margin: 8px 0 0; }
+.live-ui button, .live-ui input, .live-ui textarea { background: var(--surface); border: 1px solid var(--line-2); border-radius: var(--r-md); padding: 9px 12px; min-width: 0; }
+.live-ui input, .live-ui textarea { font-size: 16px; }
+.live-ui textarea { display: block; width: 100%; resize: vertical; }
+.live-ui button { font-weight: 600; }
+.live-ui button:hover { border-color: var(--accent); }
+.live-ui .primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+.live-ui button:disabled { opacity: .55; cursor: wait; }
+.live-meta, .live-bubble header { display: flex; gap: 10px; align-items: center; color: var(--muted); font-size: 13px; }
+.live-meta strong, .live-bubble b { color: var(--accent); }
+.live-meta strong { letter-spacing: .08em; }
+.live-meta strong::before, #status::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin: 0 7px 2px 0; background: currentColor; }
+.live-meta strong::before { box-shadow: 0 0 0 4px var(--accent-soft); }
+.live-bubble { background: var(--chat-bubble-bg); border-radius: var(--r-lg); padding: 14px 16px; overflow-wrap: anywhere; }
+.live-bubble time { margin-left: auto; font: 12px var(--mono); }
+.live-bubble p { margin: 5px 0 0; color: var(--ink); }
+.live-ui .danger, .live-ui [role=alert], #mine.rejected { color: var(--bad); }
+.audience { max-width: 680px; margin: auto; height: 100dvh; min-height: 520px; display: grid; grid-template-rows: auto minmax(130px, 1fr) auto; background: var(--surface); }
+.live-head, #compose { padding: 18px 20px; }
+.live-head { border-bottom: 1px solid var(--line); max-height: 32dvh; overflow: auto; }
+#status, #compose .live-meta span:first-of-type:last-child { margin-left: auto; }
+#status.active, #mine.approved { color: var(--ok); }
+#notice { margin: 10px 0 0; padding: 9px 12px; font-size: 13px; color: var(--ink-2); background: var(--accent-soft); border-radius: var(--r-md); }
+#feed { overflow: auto; padding: 18px; }
+#feed:empty { display: grid; place-items: center; }
+#feed:empty::before { content: "等待第一条通过审核的留言"; color: var(--muted); }
+#feed .live-bubble { width: fit-content; min-width: 48%; max-width: 96%; border-top-left-radius: 3px; margin-bottom: 14px; font-size: 16px; }
+#compose { border-top: 1px solid var(--line); padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+#nick { width: 39%; border: 0; border-radius: 0; padding: 4px; border-bottom: 1px solid var(--line-2); }
+#mine { margin-left: 3px; }
+#mine.pending { background: var(--chat-pending); color: var(--ink); padding: 3px 6px; border-radius: var(--r-sm); }
+#message { margin: 12px 0; resize: none; }
+#left { margin-left: auto; white-space: nowrap; }
+#compose button { min-width: 84px; font-size: 15px; }
