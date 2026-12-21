@@ -2,6 +2,8 @@
 // /api/sync/<pair id> 升级为 WebSocket，同一 pair 的连接（投屏页、副屏、手机）互相转发消息。
 // 用 Durable Object 的 WebSocket Hibernation：空闲时不计时长；每个房间最多 8 个连接、单条消息 ≤ 512 字节、只转发翻页消息。
 import { DurableObject } from 'cloudflare:workers';
+import { handleLive } from './src/live-room.js';
+export { LiveRoom } from './src/live-room.js';
 
 const MAX_CONN = 8;
 const MAX_MSG = 512; // 字节；翻页消息只有几十字节
@@ -42,6 +44,34 @@ export default {
     if (m) {
       if (request.headers.get('Upgrade') !== 'websocket') return new Response('expected websocket', { status: 426 });
       return env.SYNC_ROOM.get(env.SYNC_ROOM.idFromName(m[1])).fetch(request);
+    }
+    const asset = path => env.ASSETS.fetch(new Request(new URL(path, url), request));
+    const config = slug => env.ASSETS.fetch(new URL(`/d/${slug}/deck.json`, url));
+    const missing = () => new Response('找不到演讲，请检查地址和 deck.json。', {
+      status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+    });
+    if (url.pathname === '/') {
+      if (!env.HOME_DECK) return asset('/www/index.html');
+      url.pathname = `/d/${env.HOME_DECK}/`;
+      return Response.redirect(url, 302);
+    }
+    if (url.pathname === '/gallery') return asset('/www/gallery.html');
+
+    const live = url.pathname.match(/^\/api\/live\/([\w-]+)\/(?:ws|state)$/);
+    if (live) {
+      const response = await config(live[1]);
+      if (!response.ok || (await response.json().catch(() => null))?.features?.live !== true) return missing();
+      return handleLive(request, env, live[1]);
+    }
+
+    const deck = url.pathname.match(/^\/d\/([\w-]+)\/(.*)$/);
+    if (deck) {
+      const [, slug, file] = deck;
+      if (file === 'deck.json') return env.ASSETS.fetch(request);
+      if (!(await config(slug)).ok) return missing();
+      if (!file) return asset('/engine/deck.html');
+      if (file === 'presenter' || file === 'remote') return asset('/engine/presenter.html');
+      if (file === 'live' || file === 'admin') return asset(`/engine/${file}.html`);
     }
     return env.ASSETS.fetch(request);
   },

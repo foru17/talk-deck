@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "check": "node scripts/check.mjs",
-    "dev": "python3 -m http.server 4320 --bind 127.0.0.1 --directory site",
+    "dev": "npx wrangler dev --local --port 4320",
+    "dev:static": "python3 scripts/static.py",
     "test:sync": "node scripts/sync-test.mjs"
   }
 }
