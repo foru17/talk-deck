@@ -8,9 +8,14 @@ const $ = (s) => document.querySelector(s);
 const channel = pair('presenter');
 if (config.features?.live === true && !new URLSearchParams(location.search).has('preview')) {
   const panel = $('#presenter-live'), current = $('#current-live'), recent = $('#recent-live');
-  panel.hidden = false;
-  $('#presenter-live a').href = base + 'admin';
-  import('/engine/live.shared.js').then(({ connectLive, bubble }) => {
+  const button = $('#connect-live');
+  button.hidden = false;
+  button.onclick = async () => {
+    button.disabled = true;
+    const { connectLive, bubble } = await import('/engine/live.shared.js');
+    button.hidden = true;
+    panel.hidden = false;
+    $('#presenter-live a').href = base + 'admin';
     connectLive(slug, 'presenter', msg => {
       if (msg.t === 'connected') recent.replaceChildren();
       if (msg.t === 'state') current.replaceChildren(msg.onscreen ? bubble(msg.onscreen) : '暂无上屏留言');
@@ -20,7 +25,7 @@ if (config.features?.live === true && !new URLSearchParams(location.search).has(
         if (recent.childElementCount > 5) recent.lastElementChild.remove();
       }
     });
-  });
+  };
 }
 const PHONE = matchMedia('(max-width: 700px) and (max-aspect-ratio: 1/1)');
 PHONE.addEventListener('change', () => render());

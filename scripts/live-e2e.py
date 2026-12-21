@@ -46,7 +46,12 @@ def main(browser, key):
                                          color_scheme="light", is_mobile=True, has_touch=True))
     admin = watch(desktop())
     admin.on("request", lambda req: scripts.append(req.url) if req.resource_type == "script" else None)
+    def live_urls():
+        return [url for url in connections if "/api/live/" in url]
+
     screen.goto(DEMO)
+    expect(screen.locator("#live-open")).to_be_visible()
+    assert not live_urls()
     audience.goto(DEMO + "live")
     admin.goto(DEMO + "admin#k=" + key)
     expect(admin.locator("#board")).to_be_visible()
@@ -62,6 +67,7 @@ def main(browser, key):
     assert vid
     print("PASS  auth · hash cleared · no slides.js · open")
 
+    assert len(live_urls()) == 2  # only admin and audience
     screen.keyboard.press("l")
     expect(screen.locator("#live-url")).to_have_text(DEMO + "live")
     qr = screen.locator("#live-qr svg")
@@ -84,6 +90,9 @@ def main(browser, key):
     screen.locator("#live-open").click()
     expect(qr).to_be_visible()
     button(screen, "关闭").click()
+    expect(screen.locator(".live-rail")).to_have_count(1)
+    assert len(live_urls()) == 3
+    print("PASS  no automatic screen socket · L + button share one connection")
     screen.locator(".brand").click()
     expect(screen.locator(".layout-cover")).to_be_visible()
 
@@ -113,12 +122,38 @@ def main(browser, key):
     shot(screen, "toast")
     presenter = watch(screen.context)
     presenter.goto(DEMO + "presenter")
+    connect = button(presenter, "连接直播留言")
+    expect(connect).to_be_visible()
+    expect(presenter.frame_locator("#cur-frame").locator("#stage .slide-body")).to_be_visible()
+    assert len(live_urls()) == 4
+    connect.click()
+    expect(connect).to_be_hidden()
     expect(presenter.locator("#current-live")).to_contain_text(TEXT)
     expect(presenter.locator("#recent-live")).to_contain_text(TEXT)
     expect(presenter.locator("#presenter-live a")).to_have_attribute("href", "/d/demo/admin")
     expect(presenter.locator("#presenter-live button")).to_have_count(0)
-    assert sum("/api/live/" in url for url in connections) == 5  # includes audience rename
+    assert len(live_urls()) == 5  # includes audience rename
     print("PASS  toast · presenter read-only · no preview sockets")
+
+    clicked = watch(desktop())
+    clicked.goto(DEMO)
+    clicked.locator("#live-open").click()
+    expect(clicked.locator("#live-toast")).to_contain_text(TEXT)
+    clicked.close()
+
+    explicit = watch(desktop())
+    explicit.goto(DEMO + "?live=1")
+    expect(explicit.locator("#live-toast")).to_contain_text(TEXT)
+    explicit.goto(DEMO + "?preview=1&live=1")
+    expect(explicit.locator("#stage .slide-body")).to_be_visible()
+    expect(explicit.locator("#live-open")).to_be_hidden()
+    explicit.keyboard.press("l")
+    expect(explicit.locator(".live-rail")).to_have_count(0)
+    explicit.goto(DEMO)
+    expect(explicit.locator("#live-toast")).to_contain_text(TEXT)
+    assert len(live_urls()) == 8
+    explicit.close()
+    print("PASS  live=1 · preview overrides live and session · slug preference restored")
 
     # Override just this browser's config response, keeping the actual room and deck intact.
     def sidebar(route):

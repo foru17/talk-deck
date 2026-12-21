@@ -203,6 +203,17 @@ addEventListener('mousemove', () => {
 $('#presenter-open').onclick = () => window.open(`${base}presenter?pair=${channel.id}#${SLIDES[index].id}`, `deck-presenter-${slug}`, 'width=1280,height=800');
 if (!PREVIEW && features.live === true) {
   const button = $('#live-open');
+  const liveKey = 'deck-live:' + slug + ':screen';
+  let started = false;
+  function startScreen() {
+    if (started) return;
+    started = true;
+    try { sessionStorage.setItem(liveKey, '1'); } catch {}
+    import('/engine/live.screen.js').then(({ mountScreen }) => mountScreen(slug, config.live?.onscreen));
+  }
+  let remembered = false;
+  try { remembered = sessionStorage.getItem(liveKey) === '1'; } catch {}
+  if (remembered || new URLSearchParams(location.search).get('live') === '1') startScreen();
   button.hidden = false;
   button.insertAdjacentHTML('afterbegin', icon('users'));
   button.onclick = () => {
@@ -213,8 +224,8 @@ if (!PREVIEW && features.live === true) {
     $('#live-qr').innerHTML = qr.createSvgTag({ cellSize: 6, margin: 24, scalable: true });
     $('#live-url').textContent = url;
     $('#live').showModal();
+    startScreen();
   };
-  import('/engine/live.screen.js').then(({ mountScreen }) => mountScreen(slug, config.live?.onscreen));
 }
 $('#remote-open').onclick = () => {
   const url = `${location.origin}${base}remote?pair=${channel.id}#${SLIDES[index].id}`;

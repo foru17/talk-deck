@@ -1,6 +1,8 @@
 import { connectLive, bubble, element } from './live.shared.js';
 
 export function mountScreen(slug, mode = 'toast') {
+  // Preview iframes share the parent tab's sessionStorage.
+  if (new URLSearchParams(location.search).has('preview')) return;
   const sidebar = mode === 'sidebar';
   const rail = element('aside', '', 'live-rail');
   rail.setAttribute('aria-live', 'polite');
