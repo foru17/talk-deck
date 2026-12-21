@@ -143,9 +143,10 @@ html.present.peek .deck { cursor: auto; }
 
 /* 直播留言与审核 */
 .live-ui { font-size: 15px; overflow-wrap: anywhere; }
-.live-ui h1 { font-size: clamp(19px, 2vw, 25px); line-height: 1.4; margin: 8px 0 0; }
+.live-ui h1 { font-size: clamp(19px, 2vw, 25px); line-height: 1.4; margin: 8px 0 0; text-wrap: balance; }
 .live-ui button, .live-ui input, .live-ui textarea { background: var(--surface); border: 1px solid var(--line-2); border-radius: var(--r-md); padding: 9px 12px; min-width: 0; }
 .live-ui input, .live-ui textarea { font-size: 16px; }
+.live-ui ::placeholder { color: var(--muted); opacity: 1; }
 .live-ui textarea { display: block; width: 100%; resize: vertical; }
 .live-ui button { font-weight: 600; }
 .live-ui button:hover { border-color: var(--accent); }
@@ -163,7 +164,7 @@ html.present.peek .deck { cursor: auto; }
 .audience { max-width: 680px; margin: auto; height: 100dvh; min-height: 520px; display: grid; grid-template-rows: auto minmax(130px, 1fr) auto; background: var(--surface); }
 .live-head, #compose { padding: 18px 20px; }
 .live-head { border-bottom: 1px solid var(--line); max-height: 32dvh; overflow: auto; }
-#status, #compose .live-meta span:first-of-type:last-child { margin-left: auto; }
+#status, #compose .live-meta:first-child span { margin-left: auto; }
 #status.active, #mine.approved { color: var(--ok); }
 #notice { margin: 10px 0 0; padding: 9px 12px; font-size: 13px; color: var(--ink-2); background: var(--accent-soft); border-radius: var(--r-md); }
 #feed { overflow: auto; padding: 18px; }
@@ -183,9 +184,9 @@ html.present.peek .deck { cursor: auto; }
 .admin-head { justify-content: space-between; gap: 20px; margin-bottom: 28px; }
 .admin button { font-size: 14px; }
 #toggle { display: flex; align-items: center; gap: 10px; padding: 10px 16px; margin-right: 8px; font-size: 16px; }
-#toggle::before { content: ""; width: 40px; height: 24px; background: var(--muted); border: 3px solid var(--muted); border-radius: var(--r-full); box-sizing: border-box; box-shadow: inset 17px 0 var(--surface); }
+#toggle::before { content: ""; width: 40px; height: 24px; background: radial-gradient(circle at 12px, var(--surface) 8px, transparent 9px), var(--muted); border-radius: var(--r-full); }
 #toggle[aria-checked=true] { color: var(--accent); border-color: var(--accent-line); }
-#toggle[aria-checked=true]::before { border-color: var(--accent); background: var(--accent); box-shadow: inset -17px 0 var(--accent-ink); }
+#toggle[aria-checked=true]::before { background: radial-gradient(circle at 28px, var(--accent-ink) 8px, transparent 9px), var(--accent); }
 #error:not(:empty) { padding: 10px 14px; background: var(--bad-soft); margin-bottom: 16px; border-radius: var(--r-md); }
 #login { display: grid; gap: 16px; max-width: 400px; margin: 12vh auto; }
 #board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
