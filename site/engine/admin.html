@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' ws: wss:; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>直播管理中台</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/engine/tokens.css">
+<link rel="stylesheet" href="/engine/style.css">
+<script type="module" src="/engine/admin.js"></script>
+</head>
+<body class="live-ui admin">
+<header class="admin-head">
+  <div><div class="live-meta"><strong>直播管理中台</strong><span id="viewers"></span><span id="mode"></span></div><h1></h1></div>
+  <nav hidden>
+    <button id="toggle" role="switch" aria-checked="false">开启留言</button>
+    <button id="edit">审核规则</button>
+    <button data-op="clear">清屏</button>
+    <button data-op="reset">重置</button>
+    <button class="danger" data-op="revoke">撤销所有管理链接</button>
+  </nav>
+</header>
+<div role="alert" id="error"></div>
+<form id="login" class="card" hidden autocomplete="off">
+  <label for="key">输入管理密钥</label>
+  <input type="password" id="key" autocomplete="off" required>
+  <button class="primary">进入管理中台</button>
+</form>
+<main id="board" hidden>
+  <section><h2>待审 <span></span></h2><div id="pending" data-empty="暂无待审留言"></div></section>
+  <section><h2>已通过 <span></span></h2><div id="approved" data-empty="通过审核的留言会出现在这里"></div></section>
+  <section><h2>上屏中与置顶 <span></span></h2><div id="showing" data-empty="尚未上屏或置顶"></div></section>
+</main>
+<dialog id="confirm" aria-labelledby="question">
+  <form method="dialog"><h2 id="question"></h2><p id="impact"></p>
+    <footer><button value="cancel" autofocus>取消</button><button value="yes" class="danger">确认</button></footer>
+  </form>
+</dialog>
+<dialog id="rules" aria-labelledby="rules-title">
+  <form><h2 id="rules-title">审核规则</h2>
+    <label for="patterns">每行一条，最多 50 条，每条最多 64 字。按字面匹配，不区分大小写。命中后标为可疑，排到待审末尾。</label>
+    <textarea id="patterns" rows="7"></textarea>
+    <small>服务器不回传当前规则。保存会替换全部规则，留空保存可清空。整帧限 1024 字节。</small>
+    <div role="alert"></div>
+    <footer><button type="button" id="cancel">取消</button><button class="primary">保存规则</button></footer>
+  </form>
+</dialog>
+</body>
+</html>
