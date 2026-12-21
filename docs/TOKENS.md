@@ -80,7 +80,7 @@
 | `radius-scale` | 0.5 – 2 的数字 | `--radius-scale` |
 | `font` | 字体栈，只允许 `[\w\s,"'-]` | `--font` |
 
-颜色只接受 `#rgb/#rrggbb`、`rgb()`、`hsl()`、`oklch()`。其它 key 一律忽略并在 check 中报错。这是二期「上传 JSON deck」时的安全边界：主题覆盖不能注入任意 CSS。
+颜色只接受 `#rgb/#rrggbb`、`rgb()`、`hsl()`、`oklch()`。单个颜色用于亮暗两种模式，不支持 `light-dark()` 的浏览器只写入亮色。其它 key 在浏览器中忽略，在 check 中报错。白名单内的非法值在两端都会报错。
 
 ## 6. 亮暗切换
 
