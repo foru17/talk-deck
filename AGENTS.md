@@ -30,3 +30,7 @@ npm run test:sync                   # 涉及同步时须输出 SYNC TEST OK
 静态预览用 `npm run dev:static`，访问 `/d/demo/`，只有同机同步。
 
 交付前在桌面宽屏、手机竖屏（390 宽）、暗色模式各看一遍：文字不溢出、暗色下看得清。
+
+## UI 基准
+
+- 线上正式版：https://slide.zuoluo.tv（`--env official`）。改版前对它截桌面 / 移动 / 暗色三图做 diff，验收产物放 `.ui-acceptance/<日期>/`（已 gitignore）。

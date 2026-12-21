@@ -5,3 +5,4 @@ node_modules/
 .dev.vars
 *.provider
 SCRIPT.md
+.ui-acceptance/
