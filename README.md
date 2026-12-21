@@ -201,7 +201,7 @@ npx wrangler deploy          # 默认发布到 talk-deck.<你的子域>.workers.
 - 默认环境的 `HOME_DECK` 是 `demo`，访问根路径会跳转到 `/d/demo/`。同一个 Worker 可以托管多场演讲。
 - 启用官方直播前，用 `npx wrangler secret put LIVE_ADMIN_SECRET --env official` 交互录入与签发端相同的随机密钥。该命令会更新线上环境，只做打包检查时跳过。
 - 急停时将目标环境的 `LIVE_ENABLED` 或 `SYNC_ENABLED` 设为字符串 `"0"` 并发布，对应的新请求返回 503，已有连接需另行关闭。恢复时改回 `"1"`。
-- 官方环境 `official` 对应 `slide.zuoluo.tv`，明确关闭 workers.dev 和预览 URL。`HOME_DECK` 为空时根路径读取 `site/www/index.html`，`/gallery` 读取 `site/www/gallery.html`。用 `npx wrangler deploy --dry-run --env official` 检查打包。
+- 官方环境 `official` 对应 `slide.zuoluo.tv`，明确关闭 workers.dev 和预览 URL。`HOME_DECK` 为空时根路径读取 `site/www/index.html`，`/gallery` 读取 `site/www/gallery.html`。用 `npx wrangler deploy --dry-run --env official` 检查打包。如果你的 Cloudflare 登录下有多个账号，部署前先 `export CLOUDFLARE_ACCOUNT_ID=<你的账号 ID>`（不要写进 `wrangler.jsonc` 再提交）。首次绑定自定义域名后，证书签发通常需要几分钟到十几分钟，期间 HTTPS 握手会失败。
 - 本地调中继时运行 `npm run dev`，分别打开 `/d/demo/?ws&pair=abc12345` 和 `/d/demo/presenter?ws&pair=abc12345`。本地 HTTP 下二维码不带 `ws`，真机遥控请用部署后的 HTTPS 地址。
 - 纯静态托管需要把 `/d/<slug>/` 重写到 `/engine/deck.html`，把同目录的 `presenter`、`remote` 重写到 `/engine/presenter.html`，保留浏览器原地址。资源路径从站点根目录解析。
 
