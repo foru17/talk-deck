@@ -201,6 +201,21 @@ addEventListener('mousemove', () => {
   root.classList.add('peek'); clearTimeout(peekT); peekT = setTimeout(() => root.classList.remove('peek'), 2000);
 });
 $('#presenter-open').onclick = () => window.open(`${base}presenter?pair=${channel.id}#${SLIDES[index].id}`, `deck-presenter-${slug}`, 'width=1280,height=800');
+if (!PREVIEW && features.live === true) {
+  const button = $('#live-open');
+  button.hidden = false;
+  button.insertAdjacentHTML('afterbegin', icon('users'));
+  button.onclick = () => {
+    const url = location.origin + base + 'live';
+    const qr = qrcode(0, 'M');
+    qr.addData(url);
+    qr.make();
+    $('#live-qr').innerHTML = qr.createSvgTag({ cellSize: 6, margin: 24, scalable: true });
+    $('#live-url').textContent = url;
+    $('#live').showModal();
+  };
+  import('/engine/live.screen.js').then(({ mountScreen }) => mountScreen(slug, config.live?.onscreen));
+}
 $('#remote-open').onclick = () => {
   const url = `${location.origin}${base}remote?pair=${channel.id}#${SLIDES[index].id}`;
   const qr = qrcode(0, 'M'); qr.addData(url); qr.make();
@@ -229,6 +244,8 @@ if (features.toc === false) {
 
 document.addEventListener('keydown', (e) => {
   if (e.target.closest('input, textarea') || e.metaKey || e.ctrlKey || e.altKey) return;
+  if ($('#live').open) return;
+  if (e.key.toLowerCase() === 'l' && !$('#live-open').hidden && !document.querySelector('dialog[open]')) $('#live-open').click();
   if ($('#toc').open && e.key !== 'Escape') return;
   if ((e.key === ' ' || e.key === 'Enter') && SLIDES[index].layout === 'opener' && !PREVIEW) {
     e.preventDefault();

@@ -23,6 +23,7 @@
     <button id="notes-open" title="讲稿（N）">讲稿</button>
     <button id="presenter-open" title="在副屏打开讲者视图">副屏</button>
     <button id="remote-open" title="用手机扫码：提词 + 遥控翻页">手机</button>
+    <button id="live-open" title="观众扫码留言（L）" hidden>直播</button>
     <button id="theme" aria-label="切换深浅色" title="切换深浅色（D）"></button>
     <button id="fullscreen" aria-label="全屏" title="全屏（F）"></button>
   </nav>
@@ -34,6 +35,7 @@
 </footer>
 <div class="tip"><kbd>←</kbd><kbd>→</kbd> 翻页 · <span id="toc-tip"><kbd>G</kbd> 目录 ·</span> <span id="notes-tip"><kbd>N</kbd> 讲稿 ·</span> <kbd>D</kbd> 深浅色 · <kbd>F</kbd> 全屏 · <kbd>P</kbd> 演示</div>
 <div id="progress" aria-hidden="true"><span></span></div>
+<dialog id="live" class="remote-dlg" aria-label="观众扫码留言"><form method="dialog"><h3>扫码参与现场留言</h3><div id="live-qr"></div><p class="remote-url" id="live-url"></p><button>关闭</button></form></dialog>
 <dialog id="remote" class="remote-dlg"><form method="dialog"><h3>手机扫码：提词 + 遥控翻页</h3><div id="remote-qr"></div><p class="remote-url" id="remote-url"></p><p class="remote-st">连接状态：<b id="remote-st">—</b> · 已连上的设备会跟着翻页</p><button>关闭</button></form></dialog>
 <aside id="notes" aria-label="讲稿"><div class="notes-top"><strong>讲稿</strong><button id="notes-close" aria-label="关闭讲稿">✕</button></div><div id="notes-body"></div></aside>
 <dialog id="toc" aria-label="目录"><form method="dialog" class="toc-top"><strong>目录</strong><button aria-label="关闭目录">✕</button></form><ol id="toc-list"></ol></dialog>

@@ -216,3 +216,30 @@ html.present.peek .deck { cursor: auto; }
   .admin .live-bubble { padding: 14px; }
   .admin button { min-height: 42px; }
 }
+
+/* 投屏和讲稿内的只读留言 */
+#live-qr { background: var(--qr-bg); border-radius: var(--r-md); }
+#live-qr svg { display: block; width: 100%; height: auto; }
+#live-url { margin: 12px 0 18px; font-size: 14px; }
+.live-rail { z-index: 8; position: fixed; inset: 76px 2vw 76px; display: flex; flex-direction: column; gap: 14px; align-items: end; pointer-events: none; }
+.live-rail .live-bubble { padding: .8em 1em; background: var(--onscreen-bg); color: var(--onscreen-ink); border: 1px solid var(--media-border); box-shadow: var(--shadow); font-size: clamp(17px, 1.6vw, 36px); max-height: 100%; overflow: auto; pointer-events: auto; animation: fxin var(--dur-base) var(--ease-out); }
+.live-rail .live-bubble :is(b,p,strong) { color: inherit; }
+.live-rail header { color: inherit; font-size: .75em; }
+.live-rail strong { border: 1px solid var(--media-border); padding: .1em .55em; border-radius: var(--r-sm); }
+#live-pin { order: -1; max-width: min(25em, 95%); font-size: clamp(15px, 1.2vw, 28px); max-height: 40%; }
+#live-toast { align-self: center; margin-top: auto; max-width: min(38em, 95%); }
+@media (min-width: 761px) {
+  .with-sidebar { --rail-width: clamp(250px, 22vw, 480px); }
+  html:root .with-sidebar #viewport { right: calc(var(--rail-width) + 2vw); }
+  .with-sidebar .live-rail { width: var(--rail-width); left: auto; align-items: stretch; }
+  .with-sidebar #live-pin { max-width: 100%; }
+  #live-sidebar { font-size: clamp(16px, 1.35vw, 30px); }
+}
+@media (max-width: 760px) {
+  .with-sidebar .live-rail { position: static; margin: 0 16px 84px; align-items: stretch; }
+  .with-sidebar #viewport { padding-bottom: 18px; }
+}
+#presenter-live { margin-top: 1em; border-top: 1px solid var(--line); padding-top: 1em; color: var(--muted); }
+#presenter-live .live-bubble { margin-bottom: 8px; }
+#current-live .live-bubble { background: var(--accent-soft); }
+#recent-live:empty::before { content: "暂无留言"; display: block; margin-bottom: 1em; }
