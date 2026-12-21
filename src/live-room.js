@@ -1,8 +1,9 @@
 import { DurableObject } from 'cloudflare:workers';
 
 const NICK_MAX = 20, TEXT_MAX = 200, FRAME_MAX_BYTES = 1024;
-const PUBLIC_CONN_MAX = 300, ADMIN_CONN_MAX = 3, ADMIN_PENDING_MAX = 5, PER_IP_CONN_MAX = 50;
-const SESSION_CONN_TOTAL_MAX = 5000, SESSION_MSG_TOTAL_MAX = 1_000_000;
+const PUBLIC_CONN_MAX = 300, ADMIN_CONN_MAX = 3, ADMIN_PENDING_MAX = 5, PER_IP_CONN_MAX = 150;
+const SESSION_CONN_TOTAL_MAX = 20_000, SESSION_MSG_TOTAL_MAX = 1_000_000;
+const ADMIN_HANDSHAKE_MAX = 200, RESET_MAX_PER_DAY = 3, PUBLIC_HELLO_TIMEOUT_MS = 10_000;
 const SESSION_WRITE_BUDGET = 100_000, ADMIN_OPS_MAX = 20_000;
 const PER_CONN_MSG = 10, CONN_WINDOW_MS = 10_000, RATE_STRIKES = 2, ROOM_MSG_PER_SEC = 100;
 const SAY_PER_VID = 1, SAY_WINDOW_MS = 5000, SAY_LONG_MAX = 20, SAY_LONG_MS = 600_000;
@@ -90,15 +91,18 @@ export class LiveRoom extends DurableObject {
     super(ctx, env);
     // SQLite-backed synchronous KV. One meta row plus bounded, individually keyed business rows.
     this.kv = ctx.storage.kv;
+    this.timers = new Map();
     this.restore();
   }
 
   restore() {
     this.meta = this.kv.get('meta') ?? {
-      salt: crypto.randomUUID(), open: false, deadline: 0, minKeyVersion: 1,
+      salt: crypto.randomUUID(), open: false, deadline: 0, minKeyVersion: this.kv.get('minKeyVersion') ?? 1,
       connections: 0, frames: 0, writes: 0, ops: 0, epoch: 0, banEpoch: 0,
       onscreen: null, pinned: null, rules: null, tokens: ROOM_SAY_BURST, refill: 0,
     };
+    this.meta.adminHandshakes ??= 0;
+    this.meta.resets ??= 0;
     this.frames = this.meta.frames;
     this.inbound = [];
     this.pending = new Map();
@@ -106,8 +110,8 @@ export class LiveRoom extends DurableObject {
       this.pending.set(item.id, item);
     }
     for (const [ws, a] of this.peers()) {
-      this.frames = Math.max(this.frames, a.frames);
-      if (a.role === 'admin' && !a.authed) this.timeout(ws, a);
+      if (a.role !== 'admin') this.frames = Math.max(this.frames, a.frames);
+      if (!a.authed) this.timeout(ws, a);
     }
     this.heartbeat();
   }
@@ -129,9 +133,16 @@ export class LiveRoom extends DurableObject {
   }
 
   timeout(ws, a) {
-    setTimeout(() => {
+    const timer = setTimeout(() => {
+      this.timers.delete(ws);
       if (ws.readyState === WebSocket.OPEN && !ws.deserializeAttachment().authed) error(ws, 'auth', true);
     }, Math.max(0, a.until - Date.now()));
+    this.timers.set(ws, timer);
+  }
+
+  cancelTimeout(ws) {
+    clearTimeout(this.timers.get(ws));
+    this.timers.delete(ws);
   }
 
   prefix(status) { return `${this.meta.epoch}:${status}:`; }
@@ -167,29 +178,43 @@ export class LiveRoom extends DurableObject {
       return Response.json(this.state(config), { headers: { 'Cache-Control': 'no-store' } });
     }
     const m = this.meta;
-    const ipHash = await hashIP(m.salt, request.headers.get('CF-Connecting-IP') || 'unknown');
-    if (m !== this.meta || this.expired()) return fail('closed', 410);
-    if (m.connections >= SESSION_CONN_TOTAL_MAX || this.exhausted()) return fail('budget', 429);
     const admin = url.searchParams.get('admin') === '1';
+    const ipHash = admin ? null : await hashIP(m.salt, request.headers.get('CF-Connecting-IP') || 'unknown');
+    if (m !== this.meta || this.expired()) return fail('closed', 410);
+    if (admin ? m.adminHandshakes >= ADMIN_HANDSHAKE_MAX :
+        m.connections >= SESSION_CONN_TOTAL_MAX || this.exhausted()) return fail('budget', 429);
     let pending = 0, count = 0, sameIP = 0;
     for (const [, a] of this.peers()) {
-      if (a.ipHash === ipHash) sameIP++;
-      if (a.role !== 'admin') count++;
-      else if (!a.authed) pending++;
+      if (a.role === 'admin') {
+        if (!a.authed) pending++;
+      } else {
+        count++;
+        if (a.ipHash === ipHash) sameIP++;
+      }
     }
-    if (sameIP >= PER_IP_CONN_MAX || (admin ? pending >= ADMIN_PENDING_MAX : count >= config.max)) return fail('full', 429);
+    if (admin ? pending >= ADMIN_PENDING_MAX : sameIP >= PER_IP_CONN_MAX || count >= config.max) return fail('full', 429);
     m.config = config;
-    m.connections++;
-    this.save();
+    const first = !m.deadline;
+    const alarm = first && this.ctx.storage.setAlarm(m.deadline = Date.now() + ROOM_TTL_MS);
+    if (admin) {
+      m.adminHandshakes++;
+      // This checkpoint is paid for by the independent handshake budget.
+      m.frames = this.frames;
+      this.kv.put('meta', m);
+    } else {
+      m.connections++;
+      this.save(first ? 1 : 0);
+    }
     const { 0: client, 1: ws } = new WebSocketPair();
     this.ctx.setWebSocketAutoResponse();
     this.ctx.acceptWebSocket(ws);
     const a = {
-      role: admin ? 'admin' : null, authed: false, vid: null, ipHash, connection: m.connections, session: m.salt,
-      until: Date.now() + AUTH_TIMEOUT_MS, times: [], strikes: 0, frames: this.frames,
+      role: admin ? 'admin' : null, authed: false, vid: null, ipHash, connection: admin ? null : m.connections, session: m.salt,
+      until: Date.now() + (admin ? AUTH_TIMEOUT_MS : PUBLIC_HELLO_TIMEOUT_MS), times: [], strikes: 0, frames: admin ? 0 : this.frames,
     };
     ws.serializeAttachment(a);
-    if (admin) this.timeout(ws, a);
+    this.timeout(ws, a);
+    if (first) await alarm;
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -240,6 +265,7 @@ export class LiveRoom extends DurableObject {
       a.ver = key.ver;
       a.exp = key.exp;
     } else {
+      if (Date.now() >= a.until) return error(ws, 'auth', true);
       if (msg?.t !== 'hello' || !['audience', 'screen', 'presenter'].includes(msg.role)) return error(ws, 'auth');
       a.role = msg.role;
       if (a.role === 'audience') {
@@ -248,6 +274,7 @@ export class LiveRoom extends DurableObject {
         send(ws, { t: 'welcome', vid: a.vid });
       }
     }
+    this.cancelTimeout(ws);
     a.authed = true;
     ws.serializeAttachment(a);
     this.heartbeat();
@@ -270,17 +297,21 @@ export class LiveRoom extends DurableObject {
     if (ws.readyState !== WebSocket.OPEN) return;
     if (this.expired()) return ws.close(1001, 'expired');
     const a = ws.deserializeAttachment(), now = Date.now();
-    if (this.frames >= SESSION_MSG_TOTAL_MAX) return error(ws, 'budget', true);
-    a.frames = ++this.frames;
+    const admin = a.role === 'admin';
     a.times = recent(a.times, now, CONN_WINDOW_MS);
-    this.inbound = recent(this.inbound, now, 1000);
-    const limited = a.times.length >= PER_CONN_MSG || this.inbound.length >= ROOM_MSG_PER_SEC;
-    if (a.times.length < PER_CONN_MSG) a.times.push(now);
-    if (this.inbound.length < ROOM_MSG_PER_SEC) this.inbound.push(now);
+    let limited = a.times.length >= PER_CONN_MSG;
+    if (!limited) a.times.push(now);
+    if (!admin) {
+      if (this.frames >= SESSION_MSG_TOTAL_MAX) return error(ws, 'budget', true);
+      a.frames = ++this.frames;
+      this.inbound = recent(this.inbound, now, 1000);
+      if (this.inbound.length >= ROOM_MSG_PER_SEC) limited = true;
+      else this.inbound.push(now);
+    }
     a.strikes = limited ? a.strikes + 1 : 0;
     ws.serializeAttachment(a);
     if (expiredAdmin(a)) return error(ws, 'auth', true);
-    if (this.frames === SESSION_MSG_TOTAL_MAX) {
+    if (!admin && this.frames === SESSION_MSG_TOTAL_MAX) {
       this.broadcastState();
       return error(ws, 'budget', true);
     }
@@ -318,7 +349,7 @@ export class LiveRoom extends DurableObject {
     const text = clean(msg.text);
     if (!text) return error(ws, 'bad');
     if ([...text].length > TEXT_MAX) return error(ws, 'too_long');
-    const key = 'rate:' + a.vid;
+    const key = `rate:${m.banEpoch}:${a.vid}`;
     const times = recent(this.kv.get(key) ?? [], now, SAY_LONG_MS);
     const tokens = Math.min(ROOM_SAY_BURST, m.tokens + (now - m.refill) * ROOM_SAY_PER_SEC / 1000);
     if (times.length >= SAY_LONG_MAX || recent(times, now, SAY_WINDOW_MS).length >= SAY_PER_VID || tokens < 1) {
@@ -331,7 +362,7 @@ export class LiveRoom extends DurableObject {
         [...this.pending.values()].filter(i => i.vid === a.vid).length >= PENDING_PER_VID)) return error(ws, 'full');
     if (!this.budget(ws, 2)) return;
     const item = {
-      id: String(m.writes + 1).padStart(String(SESSION_WRITE_BUDGET).length, '0'),
+      id: String(m.resets * SESSION_WRITE_BUDGET + m.writes + 1).padStart(String(SESSION_WRITE_BUDGET).length, '0'),
       ts: now, nick: a.nick, text, suspect, status: pending ? 'pending' : 'approved',
       vid: a.vid, ipHash: a.ipHash, author: a.connection,
     };
@@ -391,44 +422,58 @@ export class LiveRoom extends DurableObject {
     const list = msg.t === 'rules' && patterns(msg.blockPatterns);
     if (op === 'rules' ? !list : !['open', 'close', 'clear', 'reset', 'revoke'].includes(op)) return error(ws, 'bad');
     if (op === 'open' && !m.config.chat) return error(ws, 'closed');
-    const first = op === 'open' && !m.deadline;
-    if (!this.budget(ws, first ? 1 : 0)) return;
-    let alarm;
-    if (first) {
-      m.deadline = now + ROOM_TTL_MS;
-      alarm = this.ctx.storage.setAlarm(m.deadline);
+    if (op === 'reset') {
+      if (m.resets >= RESET_MAX_PER_DAY) return error(ws, 'budget');
+      // Drop old public attachments so a late close/wake cannot restore exhausted counters.
+      this.meta = {
+        ...m, resets: m.resets + 1, deadline: now + ROOM_TTL_MS, salt: crypto.randomUUID(),
+        open: false, blocked: false, connections: 0, frames: 0, writes: 0, adminHandshakes: 0,
+        epoch: m.epoch + 1, banEpoch: m.banEpoch + 1, rules: null, onscreen: null, pinned: null,
+        tokens: ROOM_SAY_BURST, refill: 0, ops: m.ops + 1,
+      };
+      this.frames = 0;
+      this.inbound = [];
+      this.pending.clear();
+      for (const [peer, info] of this.peers()) {
+        if (info.role !== 'admin') peer.close(1001, 'reset');
+        else peer.serializeAttachment({ ...info, session: this.meta.salt, frames: 0 });
+      }
+      const alarm = this.ctx.storage.setAlarm(this.meta.deadline);
+      this.save(1);
+      this.broadcastState();
+      this.queue();
+      return alarm;
     }
+    if (!this.budget(ws, op === 'revoke' ? 1 : 0)) return;
     if (op === 'open' || op === 'close') m.open = op === 'open';
     if (op === 'rules') m.rules = list;
-    if (op === 'clear' || op === 'reset') {
+    if (op === 'clear') {
       // Rotate key prefixes in O(1). The absolute alarm physically erases all generations.
       m.epoch++;
       m.onscreen = m.pinned = null;
       this.pending.clear();
-      if (op === 'reset') {
-        m.open = false;
-        m.rules = null;
-        m.banEpoch++;
-      }
     }
-    if (op === 'revoke') m.minKeyVersion = a.ver + 1;
+    if (op === 'revoke') {
+      m.minKeyVersion = a.ver + 1;
+      this.kv.put('minKeyVersion', m.minKeyVersion);
+    }
     m.ops++;
-    this.save(first ? 1 : 0);
+    this.save(op === 'revoke' ? 1 : 0);
     if (op === 'revoke') {
       for (const [peer, info] of this.peers()) if (info.role === 'admin') error(peer, 'auth', true);
     } else {
       this.broadcastState();
       this.queue();
     }
-    return alarm;
   }
 
   webSocketClose(ws) {
+    this.cancelTimeout(ws);
     const a = ws.deserializeAttachment();
     if (this.expired() || a?.session !== this.meta.salt) return;
     // Checkpoint the high water mark when the attachment disappears, never per ping.
-    this.frames = Math.max(this.frames, a.frames);
-    if (this.frames > this.meta.frames && this.meta.writes < SESSION_WRITE_BUDGET) this.save();
+    if (a.role !== 'admin') this.frames = Math.max(this.frames, a.frames);
+    if (a.role !== 'admin' && this.frames > this.meta.frames && this.meta.writes < SESSION_WRITE_BUDGET) this.save();
     this.heartbeat();
     if (a.role === 'audience') this.broadcastState();
   }
@@ -438,7 +483,12 @@ export class LiveRoom extends DurableObject {
   async alarm() {
     if (!this.expired()) return;
     for (const [ws] of this.peers()) ws.close(1001, 'expired');
-    await this.ctx.storage.deleteAll();
+    // SQLite deleteAll includes KV. Reinsert the revocation floor in the same turn
+    // before yielding, so no new session can observe a missing floor.
+    const floor = this.meta.minKeyVersion;
+    const clearing = this.ctx.storage.deleteAll();
+    if (floor > 1) this.kv.put('minKeyVersion', floor);
+    await clearing;
     this.restore();
   }
 }

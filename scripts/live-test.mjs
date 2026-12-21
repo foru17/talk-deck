@@ -127,6 +127,8 @@ async function protocol() {
   assert.equal((await state()).open, false);
   pass('live-off 404 · disabled 503 without DO · wrong/missing Origin 403 · closed by default');
 
+  const idle = await connect();
+  const idleStart = Date.now();
   const stranger = await connect();
   await stranger.err(mod('show', '1'), 'auth');
   stranger.close();
@@ -214,6 +216,11 @@ async function protocol() {
   await long.err(say('字'.repeat(201)), 'too_long');
   await long.err('字'.repeat(341) + 'xx', 'bad');
   await long.wait('end');
+  await idle.wait('err', m => m.code === 'auth', 0, 12000);
+  for (let i = 0; i < 30 && !idle.closing(); i++) await delay(20);
+  assert.ok(idle.closing());
+  assert.ok(Date.now() - idleStart >= 9500);
+  pass('idle public connection closed without hello after 10s');
   const flood = await join();
   await flood.ask('ping', 'rawPong');
   await flood.err('{', 'bad');
@@ -248,6 +255,11 @@ async function protocol() {
   await next.ask(room('reset'), 'state', m => !m.open);
   await denied({ t: 'auth', key: token });
   pass('revoke disconnects all admins · v2 accepted · v1 denied after clear/reset');
+  assert.equal((await fetch(base + '/expire')).status, 204);
+  await next.wait('end');
+  await denied({ t: 'auth', key: token });
+  await admin(key(2));
+  pass('workerd SQLite alarm cleanup · v1 still denied · v2 accepted');
 }
 
 // Exercise real handlers with a controllable clock, SQLite KV stand-in and
@@ -257,10 +269,20 @@ async function boundaries() {
     .replace("import { DurableObject } from 'cloudflare:workers';", `
       class DurableObject { constructor(ctx, env) { this.ctx = ctx; this.env = env; } }
       class WebSocketRequestResponsePair {}
+      export const timers = new Map();
+      function setTimeout(fn, ms) { timers.set(fn, ms); return fn; }
+      function clearTimeout(fn) { timers.delete(fn); }
+      export class WebSocketPair { constructor() { this[1] = WebSocketPair.make(); } }
+      class Response extends globalThis.Response {
+        constructor(body, options) {
+          if (options.status === 101) return { status: 101 };
+          super(body, options);
+        }
+      }
       const Date = { now: () => clock.now };
       export const clock = { now: 1800000000000 };
     `);
-  const { LiveRoom, handleLive, clock } = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
+  const { LiveRoom, handleLive, clock, WebSocketPair, timers } = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
   const rows = new Map(), alarms = [], peers = [];
   let writes = 0;
   const kv = {
@@ -274,7 +296,7 @@ async function boundaries() {
   };
   const ctx = {
     storage: { kv, setAlarm: t => alarms.push(t), deleteAll: () => rows.clear() },
-    getWebSockets: () => peers, setWebSocketAutoResponse() {},
+    acceptWebSocket: ws => peers.push(ws), getWebSockets: () => peers, setWebSocketAutoResponse() {},
   };
   function socket(role = 'audience', ipHash = 'ip') {
     return {
@@ -287,16 +309,18 @@ async function boundaries() {
       check(code) { assert.equal(this.out.at(-1)?.code, code); this.out.length = 0; },
     };
   }
+  WebSocketPair.make = () => socket(null);
   let live;
   function fresh() {
     rows.clear();
-    peers.length = 0;
+    peers.length = alarms.length = 0;
+    timers.clear();
     live = new LiveRoom(ctx, {});
     live.meta.config = { chat: true, patterns: [] };
     live.meta.open = true;
     return socket();
   }
-  const upgrade = (maxViewers, ip = '::1') => handleLive(new Request(base + '/ws', {
+  const upgrade = (maxViewers, ip = '::1', suffix = '') => handleLive(new Request(base + '/ws' + suffix, {
     headers: { Origin: origin, Upgrade: 'websocket', 'CF-Connecting-IP': ip },
   }), { LIVE_ALLOWED_ORIGINS: origin, LIVE_ROOM: { getByName: () => live } }, 'live-on', { maxViewers });
 
@@ -305,13 +329,16 @@ async function boundaries() {
   assert.equal((await upgrade(1)).status, 429);
   for (let i = 1; i < 300; i++) peers.push(socket());
   assert.equal((await upgrade(301)).status, 429);
-  peers.length = 50;
+  peers.length = 149;
   const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(live.meta.salt + '2001:db8:0:0::'));
   for (const peer of peers) peer.a.ipHash = Buffer.from(hash).subarray(0, 16).toString('hex');
+  assert.equal((await upgrade(300, '2001:db8::abcd')).status, 101);
   assert.equal((await upgrade(300, '2001:db8::abcd')).status, 429);
-  live.meta.connections = 5000;
+  assert.equal((await upgrade(300, '2001:db8::abcd', '?admin=1')).status, 101);
+  live.meta.connections = 19999;
+  assert.equal((await upgrade(300)).status, 101);
   assert.equal((await (await upgrade(300)).json()).code, 'budget');
-  pass('public 300 · deck max cannot raise cap · 50 per IPv6 /64 · 5000 per session');
+  pass('public 300 · deck max cannot raise cap · 150 per IPv6 /64 · 20000 per session');
 
   c = fresh();
   peers.push(c);
@@ -446,24 +473,104 @@ async function boundaries() {
   assert.equal(new LiveRoom(ctx, {}).exhausted(), true);
   pass('100,000 rows fail closed and stay closed');
 
-  c = fresh();
-  peers.push(c);
-  const deadline = clock.now + 86400000;
-  for (const op of ['open', 'close', 'clear', 'reset', 'open']) {
-    live.manage(c, c.a, room(op), clock.now);
+  fresh();
+  const day = 86400000;
+  assert.equal((await upgrade(1)).status, 101);
+  assert.equal(live.state().viewers, 0);
+  assert.deepEqual(alarms, [clock.now + day]);
+  assert.equal((await upgrade(1)).status, 429);
+  const idle = peers.at(-1);
+  assert.equal([...timers.values()][0], 10000);
+  clock.now += 10000;
+  for (const fire of timers.keys()) fire();
+  assert.equal(idle.readyState, WebSocket.CLOSED);
+  assert.equal((await upgrade(1)).status, 101);
+  assert.equal(alarms.length, 1);
+  clock.now += 10000;
+  await live.webSocketMessage(peers.at(-1), '{"t":"hello","role":"screen"}');
+  assert.equal(peers.at(-1).readyState, WebSocket.CLOSED);
+  pass('first public handshake starts 24h · idle slot released at 10s · late hello denied');
+
+  const authenticate = async (token, accepted = true) => {
+    assert.equal((await upgrade(1, '::1', '?admin=1')).status, 101);
+    const peer = peers.at(-1);
+    live.env.LIVE_ADMIN_SECRET = secret;
+    await live.webSocketMessage(peer, JSON.stringify({ t: 'auth', key: token }));
+    assert.equal(peer.a.authed, accepted);
+    if (!accepted) peer.check('auth');
+    return peer;
+  };
+  fresh();
+  const manager = await authenticate(signed(Math.floor(clock.now / 1000) + 600));
+  assert.deepEqual(alarms, [clock.now + day]);
+  for (const op of ['open', 'close', 'clear', 'open']) {
     clock.now += 1000;
+    await live.webSocketMessage(manager, JSON.stringify(room(op)));
   }
-  assert.deepEqual(alarms, [deadline]);
-  submit();
+  assert.equal(alarms.length, 1);
+  live.meta.adminHandshakes = 199;
+  assert.equal((await upgrade(1, '::1', '?admin=1')).status, 101);
+  live = new LiveRoom(ctx, {});
+  assert.equal((await upgrade(1, '::1', '?admin=1')).status, 429);
+  assert.equal((await upgrade(1)).status, 101);
+  pass('first admin starts 24h · open/close/clear do not extend · admin handshake 201 rejected');
+
+  fresh();
+  assert.equal((await upgrade(1)).status, 101);
+  const old = peers.at(-1);
+  await live.webSocketMessage(old, '{"t":"hello","role":"audience"}');
+  live.meta.open = true;
+  submit(old);
   live = new LiveRoom(ctx, {});
   assert.equal(live.pending.size, 1);
+  live.meta.connections = 20000;
+  live.meta.writes = 100000;
+  live.meta.blocked = true;
+  live.frames = 1000000;
+  live.inbound = Array(100).fill(clock.now);
+  assert.equal((await upgrade(1)).status, 429);
+  const recovery = await authenticate(signed(Math.floor(clock.now / 1000) + 600));
+  assert.equal(live.meta.writes, 100000);
+  assert.equal(live.frames, 1000000);
+  for (let i = 1; i <= 3; i++) {
+    clock.now += 1000;
+    await live.webSocketMessage(recovery, JSON.stringify(room('reset')));
+    assert.equal(alarms.at(-1), clock.now + day);
+    live.webSocketClose(old);
+    live = new LiveRoom(ctx, {});
+    assert.equal(live.meta.resets, i);
+    assert.equal(live.frames, 0);
+    assert.equal(live.meta.connections, 0);
+    assert.equal(live.pending.size, 0);
+    assert.equal(live.exhausted(), false);
+    assert.equal(live.state().open, false);
+    assert.equal((await upgrade(1)).status, 101);
+    await live.webSocketMessage(peers.at(-1), '{"t":"hello","role":"audience"}');
+    assert.equal(live.state().viewers, 1);
+  }
+  await live.webSocketMessage(recovery, JSON.stringify(room('reset')));
+  recovery.check('budget');
+  assert.equal(alarms.length, 4);
+  assert.equal(live.state().viewers, 1);
+  pass('admin recovers full room + exhausted handshakes/frames/writes · audience rejoins · reset 4 denied');
+
+  const deadline = alarms.at(-1);
+  clock.now = deadline - 10000;
+  const stillValid = signed(Math.floor(clock.now / 1000) + 600);
+  const revoker = await authenticate(stillValid);
+  await live.webSocketMessage(revoker, JSON.stringify(room('revoke')));
   clock.now = deadline;
   assert.equal((await upgrade(300)).status, 410);
   await live.alarm();
-  assert.equal(rows.size, 0);
-  assert.equal(c.readyState, WebSocket.CLOSED);
+  assert.deepEqual([...rows], [['minKeyVersion', 2]]);
+  assert.ok(peers.every(p => p.readyState === WebSocket.CLOSED));
+  live = new LiveRoom(ctx, {});
   assert.equal(live.meta.deadline, 0);
-  pass('absolute 24h · one alarm across close/reset/reopen · restored pending · disconnect and erase');
+  assert.equal(live.meta.resets, 0);
+  assert.equal(live.meta.adminHandshakes, 0);
+  await authenticate(stillValid, false);
+  assert.equal(alarms.at(-1), clock.now + day);
+  pass('alarm disconnects and erases session · counters restart · unexpired revoked key denied after wake');
 }
 
 await boundaries();
