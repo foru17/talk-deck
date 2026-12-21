@@ -1,10 +1,10 @@
 // 投屏页与讲者视图同步翻页，按 pair id 配对：
 // · 同一浏览器：BroadcastChannel（不走网络）。
-// · 跨设备（手机遥控 / 手机提词）：WebSocket 连 /sync/<id>，由 Worker 里的 Durable Object 转发。
+// · 跨设备（手机遥控 / 手机提词）：WebSocket 连 /api/sync/<id>，由 Worker 里的 Durable Object 转发。
 // 两条路同时发，消息带 mid 去重，所以同机也不会翻两次。
 //
 // 现场可靠性：
-// · pair id 写进地址栏，刷新 / 复制到新标签沿用同一房间（之前只在 sessionStorage，换标签就换房间）。
+// · 投屏页按 slug 保存 pair id，刷新 / 新标签沿用同一房间。
 // · 心跳要回执：服务端自动回 pong，两个周期收不到就判死重连（之前半死连接一直挂着不重连）。
 // · 页面回到前台 / 网络恢复 / bfcache 恢复时立即探活或重连。
 // · 断线期间的状态消息（goto/hello）保留最新一条，连上后补发。
@@ -12,6 +12,8 @@ const PING = '{"type":"ping"}';
 const PONG = '{"type":"pong"}';
 
 export function pair(role, opts = {}) {
+  const slug = location.pathname.split('/')[2];
+  const key = 'deck-pair:' + slug;
   const beat = opts.heartbeat ?? 10000;
   const params = new URLSearchParams(location.search);
   // 投屏页：pair 存 localStorage（刷新、新标签都沿用同一房间），不写进地址栏——
@@ -22,10 +24,10 @@ export function pair(role, opts = {}) {
   const store = (() => { try { return deck ? localStorage : sessionStorage; } catch { return null; } })();
   let id = params.get('pair');
   if (!valid(id)) {
-    try { id = store?.getItem('deck-pair'); } catch {}
+    try { id = store?.getItem(key); } catch {}
     if (!valid(id)) id = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join('');
   }
-  try { store?.setItem('deck-pair', id); } catch {}
+  try { store?.setItem(key, id); } catch {}
   if (!deck && params.get('pair') !== id) {
     params.set('pair', id);
     try { history.replaceState(history.state, '', `${location.pathname}?${params}${location.hash}`); } catch {}
@@ -39,7 +41,7 @@ export function pair(role, opts = {}) {
     seen.add(m.mid); if (seen.size > 200) seen.delete(seen.values().next().value);
     handlers.forEach((h) => h(m));
   };
-  const bc = 'BroadcastChannel' in window ? new BroadcastChannel(`deck-talk-${id}`) : null;
+  const bc = 'BroadcastChannel' in window ? new BroadcastChannel(`deck-talk-${slug}-${id}`) : null;
   if (bc) bc.onmessage = (e) => deliver(e.data);
 
   let ws = null, retry = 0, state = 'off', retryTimer = null, pingAt = 0, pending = null;
@@ -54,7 +56,7 @@ export function pair(role, opts = {}) {
     clearTimeout(retryTimer);
     if (ws && ws.readyState <= 1) return;
     let sock;
-    try { sock = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/sync/${id}`); } catch { schedule(); return; }
+    try { sock = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/sync/${id}`); } catch { schedule(); return; }
     ws = sock; pingAt = 0;
     setState('connecting');
     // 握手被黑洞时浏览器可能很久才放弃：5 秒没连上就自己重来

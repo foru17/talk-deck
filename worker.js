@@ -1,5 +1,5 @@
 // talk-deck：静态页 + 翻页中继。
-// /sync/<pair id> 升级为 WebSocket，同一 pair 的连接（投屏页、副屏、手机）互相转发消息。
+// /api/sync/<pair id> 升级为 WebSocket，同一 pair 的连接（投屏页、副屏、手机）互相转发消息。
 // 用 Durable Object 的 WebSocket Hibernation：空闲时不计时长；每个房间最多 8 个连接、单条消息 ≤ 512 字节、只转发翻页消息。
 import { DurableObject } from 'cloudflare:workers';
 
@@ -38,7 +38,7 @@ export class SyncRoom extends DurableObject {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    const m = url.pathname.match(/^\/sync\/([a-z0-9]{6,16})$/);
+    const m = url.pathname.match(/^\/(?:api\/)?sync\/([a-z0-9]{6,16})$/);
     if (m) {
       if (request.headers.get('Upgrade') !== 'websocket') return new Response('expected websocket', { status: 426 });
       return env.SYNC_ROOM.get(env.SYNC_ROOM.idFromName(m[1])).fetch(request);

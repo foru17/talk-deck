@@ -1,4 +1,4 @@
-// 同步链路验收：在 Node 里加载真实的 site/sync.js，
+// 同步链路验收：在 Node 里加载真实的 site/engine/sync.js，
 // 通过本地 wrangler dev（真实 Worker + Durable Object）和一层可控 TCP 代理，验证：
 //   1. 同 pair 两端互转；2. ping 收到 pong；
 //   3. 连接被掐断后 10 秒内自动重连，重连后副屏页码与投屏页一致；
@@ -21,7 +21,7 @@ let wlog = '';
 wr.stdout.on('data', (d) => { wlog += d; }); wr.stderr.on('data', (d) => { wlog += d; });
 const stopAll = () => { try { process.kill(-wr.pid, 'SIGTERM'); } catch {} };
 process.on('exit', stopAll);
-const ready = await until(async () => { try { const r = await fetch(`http://127.0.0.1:${WPORT}/`); return r.ok; } catch { return false; } }, 60000, 300);
+const ready = await until(async () => { try { const r = await fetch(`http://127.0.0.1:${WPORT}/d/demo/deck.json`); return r.ok; } catch { return false; } }, 60000, 300);
 if (ready < 0) { console.error('wrangler dev 没起来\n' + wlog.slice(-2000)); process.exit(1); }
 
 // ---- 2. 可控 TCP 代理：PPORT -> WPORT（可整体掐断，也可把现有连接冻成“半死”）----
@@ -42,7 +42,7 @@ const cut = () => { for (const { c, up } of conns) { c.destroy(); up.destroy(); 
 delete globalThis.BroadcastChannel;
 const docListeners = {};
 globalThis.window = globalThis;
-globalThis.location = new URL(`http://127.0.0.1:${PPORT}/?pair=${PAIR}&ws=1#cover`);
+globalThis.location = new URL(`http://127.0.0.1:${PPORT}/d/demo/?pair=${PAIR}&ws=1#cover`);
 globalThis.history = { state: null, replaceState(_s, _t, url) { globalThis.location = new URL(url, location.href); } };
 const mkStore = () => { const o = {}; return { getItem: (k) => o[k] ?? null, setItem: (k, v) => { o[k] = String(v); } }; };
 globalThis.sessionStorage = mkStore(); globalThis.localStorage = mkStore();
@@ -53,7 +53,7 @@ globalThis.document = {
 };
 globalThis.addEventListener = () => {};
 
-const { pair } = await import('../site/sync.js');
+const { pair } = await import('../site/engine/sync.js');
 const HB = 400; // 测试用短心跳
 const deck = pair('deck', { heartbeat: HB });
 const pres = pair('presenter', { heartbeat: HB });
@@ -71,7 +71,7 @@ pres.onOpen(() => pres.send({ type: 'hello' }));
 pres.on((m) => { if (m.type === 'goto') presIndex = m.index; });
 
 try {
-  check('两端沿用地址栏里的 pair，投屏页 pair 存进 localStorage', deck.id === PAIR && pres.id === PAIR && localStorage.getItem('deck-pair') === PAIR);
+  check('两端沿用地址栏里的 pair，投屏页 pair 存进 localStorage', deck.id === PAIR && pres.id === PAIR && localStorage.getItem('deck-pair:demo') === PAIR && sessionStorage.getItem('deck-pair:demo') === PAIR);
   // 1. 互转
   const t1 = await until(() => deck.state === 'on' && pres.state === 'on' && presIndex === 0, 10000);
   check('两端连上并完成首次对齐', t1 >= 0, `${t1}ms`);
@@ -80,7 +80,7 @@ try {
   check('副屏翻页 → 投屏页翻页 → 回执', t2 >= 0 && deckIndex === 1, `${t2}ms`);
 
   // 2. ping/pong（直接连中继验证自动回执）
-  const raw = new WebSocket(`ws://127.0.0.1:${WPORT}/sync/${PAIR}`);
+  const raw = new WebSocket(`ws://127.0.0.1:${WPORT}/api/sync/${PAIR}`);
   await new Promise((r, j) => { raw.onopen = r; raw.onerror = j; });
   const pong = await new Promise((r) => { raw.onmessage = (e) => r(e.data); raw.send('{"type":"ping"}'); setTimeout(() => r(null), 3000); });
   check('ping 收到 pong', pong === '{"type":"pong"}', String(pong));
