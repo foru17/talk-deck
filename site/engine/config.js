@@ -51,7 +51,7 @@ export function validateConfig(config, { ignoreUnknownTokens = false } = {}) {
   const { chat = true, moderation = 'pre', onscreen = 'toast', maxViewers = 300, notice = '', rules = {} } = live;
   object(rules, 'live.rules');
   const { blockPatterns = [] } = rules;
-  if (typeof chat !== 'boolean' || moderation !== 'pre' || !['toast', 'sidebar'].includes(onscreen) ||
+  if (typeof chat !== 'boolean' || !['pre', 'post'].includes(moderation) || !['toast', 'sidebar'].includes(onscreen) ||
       !Number.isSafeInteger(maxViewers) || maxViewers <= 0 || typeof notice !== 'string' ||
       !Array.isArray(blockPatterns) || blockPatterns.some(v => typeof v !== 'string')) throw new Error('live 配置不合法');
 
