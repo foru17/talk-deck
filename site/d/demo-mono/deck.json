@@ -1,0 +1,36 @@
+{
+  "meta": {
+    "title": "主题示例 · Mono",
+    "subtitle": "从一段会议记录到一份可交付的清单",
+    "speaker": "你的名字",
+    "event": "示例分享",
+    "date": "示例日期",
+    "time": "示例时间",
+    "role": "产品设计与开发",
+    "lang": "zh-CN",
+    "ogImage": "assets/placeholder-16x9.svg"
+  },
+  "theme": {
+    "preset": "mono",
+    "mode": "auto",
+    "tokens": {}
+  },
+  "features": {
+    "toc": true,
+    "notes": true,
+    "presenter": true,
+    "remote": true,
+    "opener": true,
+    "live": false
+  },
+  "live": {
+    "chat": true,
+    "moderation": "pre",
+    "onscreen": "toast",
+    "maxViewers": 300,
+    "rules": {
+      "blockPatterns": []
+    },
+    "notice": ""
+  }
+}

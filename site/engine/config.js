@@ -2,25 +2,34 @@
 const number = String.raw`[+-]?(?:\d*\.)?\d+`;
 const channel = number + '%?';
 const hue = number + '(?:deg|grad|rad|turn)?';
-const colorFunction = (name, a, b) => new RegExp(
-  String.raw`^${name}\(\s*${a}(?:\s*,\s*${b}\s*,\s*${b}(?:\s*,\s*${channel})?|\s+${b}\s+${b}(?:\s*\/\s*${channel})?)\s*\)$`, 'i');
-const colors = [/^#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i, colorFunction('rgb', channel, channel), colorFunction('hsl', hue, number + '%')];
-function validToken(key, value) {
-  switch (key) {
-    case 'accent':
-    case 'accent-2':
-      return Array.isArray(value) && value.length === 2 &&
-        value.every(v => typeof v === 'string' && colors.some(re => re.test(v)));
-    case 'radius-scale': return Number.isFinite(value) && value >= 0;
-    case 'font': return typeof value === 'string' && /^[\w\s,"'-]+$/.test(value) && /\w/.test(value);
-    default: return false;
-  }
+const modern = (name, a, b, c) => new RegExp(
+  String.raw`^${name}\(\s*${a}\s+${b}\s+${c}(?:\s*\/\s*${channel})?\s*\)$`, 'i');
+const legacy = (name, a, b) => new RegExp(
+  String.raw`^${name}\(\s*${a}\s*,\s*${b}\s*,\s*${b}(?:\s*,\s*${channel})?\s*\)$`, 'i');
+const colors = [
+  /^#(?:[\da-f]{3}|[\da-f]{6})$/i,
+  modern('rgb', channel, channel, channel), modern('hsl', hue, channel, channel),
+  modern('oklch', channel, channel, hue),
+  legacy('rgb', number, number), legacy('rgb', number + '%', number + '%'), legacy('hsl', hue, number + '%'),
+];
+
+function colorPair(value) {
+  const pair = Array.isArray(value) ? value : [value, value];
+  const valid = v => typeof v === 'string' && colors.some(re => re.test(v));
+  if (pair.length === 2 && valid(pair[0]) && valid(pair[1])) return pair;
 }
+
+const tokenRules = {
+  accent: colorPair,
+  'accent-2': colorPair,
+  'radius-scale': v => Number.isFinite(v) && v >= 0.5 && v <= 2 ? v : undefined,
+  font: v => typeof v === 'string' && /^[\w\s,"'-]+$/.test(v) && /\w/.test(v) ? v : undefined,
+};
 
 function object(value, name) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error(`${name} 必须是对象`);
 }
-export function validateConfig(config) {
+export function validateConfig(config, { ignoreUnknownTokens = false } = {}) {
   object(config, 'deck.json');
   const { meta, theme = {}, brand = {}, features = {}, live = {} } = config;
   object(meta, 'meta');
@@ -39,15 +48,23 @@ export function validateConfig(config) {
   if (theme.mode !== undefined && !['auto', 'light', 'dark'].includes(theme.mode)) throw new Error('theme.mode 不合法');
   const { tokens = {} } = theme;
   object(tokens, 'theme.tokens');
-  for (const [key, value] of Object.entries(tokens)) {
-    if (!validToken(key, value)) throw new Error(`theme.tokens.${key} 不合法`);
-  }
   const { chat = true, moderation = 'pre', onscreen = 'toast', maxViewers = 300, notice = '', rules = {} } = live;
   object(rules, 'live.rules');
   const { blockPatterns = [] } = rules;
   if (typeof chat !== 'boolean' || moderation !== 'pre' || !['toast', 'sidebar'].includes(onscreen) ||
       !Number.isSafeInteger(maxViewers) || maxViewers <= 0 || typeof notice !== 'string' ||
       !Array.isArray(blockPatterns) || blockPatterns.some(v => typeof v !== 'string')) throw new Error('live 配置不合法');
+
+  // 只把白名单校验后的值交给加载器，单色和双色统一为 [亮, 暗]。
+  const validated = {};
+  for (const [key, value] of Object.entries(tokens)) {
+    const known = Object.hasOwn(tokenRules, key);
+    if (!known && ignoreUnknownTokens) continue;
+    const result = known ? tokenRules[key](value) : undefined;
+    if (result === undefined) throw new Error(`theme.tokens.${key} 不合法`);
+    validated[key] = result;
+  }
+  return { tokens: validated };
 }
 
 export function slidesFor({ meta, features }, slides) {

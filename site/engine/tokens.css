@@ -1,0 +1,158 @@
+/* 基础层 · 预设只替换两组品牌色阶。 */
+:root {
+  --p-neutral-0: #ffffff;
+  --p-neutral-25: #f1f4f7;
+  --p-neutral-50: #e5ebf1;
+  --p-neutral-100: #dae2ea;
+  --p-neutral-200: #c9ced3;
+  --p-neutral-300: #bdcbd9;
+  --p-neutral-400: #b5c5d5;
+  --p-neutral-500: #506275;
+  --p-neutral-600: #475c70;
+  --p-neutral-700: #30445a;
+  --p-neutral-800: #203246;
+  --p-neutral-850: #192839;
+  --p-neutral-900: #131f2e;
+  --p-neutral-950: #0b111a;
+
+  --p-warn-100: #fbbf4a; --p-warn-500: #e0a100; --p-warn-700: #9a5b00;
+  --p-bad-100: #ff7b6e; --p-bad-500: #d64545; --p-bad-700: #b42318;
+  --p-ok-100: #71dbab; --p-ok-500: #22a06b; --p-ok-700: #087548;
+
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
+  --space-5: 24px; --space-6: 32px; --space-7: 48px; --space-8: 64px;
+  --radius-scale: 1;
+  --r-sm: calc(6px * var(--radius-scale));
+  --r-md: calc(10px * var(--radius-scale));
+  --r-lg: calc(16px * var(--radius-scale));
+  --r-xl: calc(24px * var(--radius-scale));
+  --r-full: calc(999px * var(--radius-scale));
+  --font: system-ui, sans-serif;
+  --mono: ui-monospace, monospace;
+  --dur-fast: 120ms; --dur-base: 220ms; --dur-slow: 420ms;
+  --ease-out: cubic-bezier(.2, .8, .2, 1);
+  --ease-in-out: cubic-bezier(.55, 0, .35, 1);
+  --ease-spring: cubic-bezier(.34, 1.56, .64, 1);
+  --shadow-1: 0 1px 2px light-dark(#0f14190d, #0006);
+  --shadow-2: 0 1px 2px light-dark(#0f14190a, #0006), 0 4px 12px light-dark(#0f14190d, transparent), 0 16px 40px -12px light-dark(#0f14191f, #0008);
+  --shadow-3: 0 2px 4px light-dark(#0f14190a, transparent), 0 24px 64px -16px light-dark(#0f141938, #000b);
+}
+
+:root, :root[data-brand="talkdeck"] {
+  --p-brand-50: #edfffa; --p-brand-100: #cefaed; --p-brand-200: #9ff3dc;
+  --p-brand-300: #61e1c3; --p-brand-400: #2cc8ac; --p-brand-500: #0aaa91;
+  --p-brand-600: #008479; --p-brand-700: #00695f; --p-brand-800: #05534d; --p-brand-900: #06443f;
+  --p-brand2-50: #eff7ff; --p-brand2-100: #dcedff; --p-brand2-200: #b9dcff;
+  --p-brand2-300: #8fc4ff; --p-brand2-400: #5ba6f6; --p-brand2-500: #3989e3;
+  --p-brand2-600: #246fc3; --p-brand2-700: #185aa4; --p-brand2-800: #164884; --p-brand2-900: #163c68;
+}
+:root[data-brand="mono"] {
+  --p-brand-50: #fafafa; --p-brand-100: #f8f8f8; --p-brand-200: #f5f5f5;
+  --p-brand-300: #f2f2f3; --p-brand-400: #b4b4b8; --p-brand-500: #71717a;
+  --p-brand-600: #3f3f46; --p-brand-700: #18181b; --p-brand-800: #121214; --p-brand-900: #09090b;
+  --p-brand2-50: #fafafa; --p-brand2-100: #f4f4f5; --p-brand2-200: #e4e4e7;
+  --p-brand2-300: #c4c4cb; --p-brand2-400: #a1a1aa; --p-brand2-500: #85858e;
+  --p-brand2-600: #71717a; --p-brand2-700: #52525b; --p-brand2-800: #3f3f46; --p-brand2-900: #27272a;
+}
+:root[data-brand="warm"] {
+  --p-brand-50: #fff7ed; --p-brand-100: #ffedd5; --p-brand-200: #fed7aa;
+  --p-brand-300: #ffad78; --p-brand-400: #fb923c; --p-brand-500: #f97316;
+  --p-brand-600: #ea580c; --p-brand-700: #c2410c; --p-brand-800: #9a3412; --p-brand-900: #7c2d12;
+  --p-brand2-50: #fdf2f8; --p-brand2-100: #fce7f3; --p-brand2-200: #fbcfe8;
+  --p-brand2-300: #ffa7c4; --p-brand2-400: #f472b6; --p-brand2-500: #ec4899;
+  --p-brand2-600: #db2777; --p-brand2-700: #be185d; --p-brand2-800: #9d174d; --p-brand2-900: #831843;
+}
+
+/* 语义层 · 保留未注册的颜色变量，让 light-dark() 在实际使用处选色。 */
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(var(--p-neutral-25), var(--p-neutral-950));
+  --bg-2: light-dark(var(--p-neutral-50), var(--p-neutral-900));
+  --surface: light-dark(var(--p-neutral-0), var(--p-neutral-900));
+  --surface-2: light-dark(var(--p-neutral-25), var(--p-neutral-850));
+  --surface-3: light-dark(var(--p-neutral-50), var(--p-neutral-800));
+  --ink: light-dark(var(--p-neutral-900), var(--p-neutral-25));
+  --ink-2: light-dark(var(--p-neutral-700), var(--p-neutral-200));
+  --muted: light-dark(var(--p-neutral-600), var(--p-neutral-400));
+  --faint: light-dark(var(--p-neutral-500), var(--p-neutral-400));
+  --line: light-dark(color-mix(in oklab, var(--ink) 8%, transparent), color-mix(in oklab, var(--ink) 10%, transparent));
+  --line-2: light-dark(color-mix(in oklab, var(--ink) 14%, transparent), color-mix(in oklab, var(--ink) 17%, transparent));
+  --accent: light-dark(var(--p-brand-700), var(--p-brand-300));
+  --accent-2: light-dark(var(--p-brand2-700), var(--p-brand2-300));
+  --accent-ink: light-dark(var(--p-neutral-0), var(--p-neutral-950));
+  --accent-soft: light-dark(color-mix(in oklab, var(--accent) 9%, transparent), color-mix(in oklab, var(--accent) 12%, transparent));
+  --accent-line: light-dark(color-mix(in oklab, var(--accent) 28%, transparent), color-mix(in oklab, var(--accent) 34%, transparent));
+  --glow: light-dark(color-mix(in oklab, var(--accent) 16%, transparent), color-mix(in oklab, var(--accent) 20%, transparent));
+  --grad: linear-gradient(135deg, var(--accent), var(--accent-2));
+  --warn: light-dark(var(--p-warn-700), var(--p-warn-100));
+  --bad: light-dark(var(--p-bad-700), var(--p-bad-100));
+  --ok: light-dark(var(--p-ok-700), var(--p-ok-100));
+  --warn-soft: color-mix(in oklab, var(--warn) 12%, transparent);
+  --warn-line: color-mix(in oklab, var(--warn) 35%, transparent);
+  --bad-soft: color-mix(in oklab, var(--bad) 10%, transparent);
+  --ok-soft: color-mix(in oklab, var(--ok) 10%, transparent);
+  --grid: light-dark(#0b0d0e0b, #ffffff09);
+  --hi: inset 0 1px 0 light-dark(#ffffffe6, #ffffff0d);
+  --shadow-sm: var(--shadow-1);
+  --shadow: var(--shadow-2);
+  --shadow-lg: var(--shadow-3);
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"], .slide.dark { color-scheme: dark; }
+
+/* 组件层 */
+:root {
+  --toolbar-bg: color-mix(in srgb, var(--surface) 80%, transparent);
+  --toolbar-ring: #fff3;
+  --slide-pad: clamp(var(--space-5), 4cqi, var(--space-8));
+  --slide-dark-bg: radial-gradient(ellipse at 90% 0, var(--glow), transparent 62%), linear-gradient(125deg, var(--bg), var(--surface-2));
+  --card-bg: var(--surface);
+  --card-border: var(--line);
+  --chip-bg: var(--accent-soft);
+  --chip-ink: var(--accent);
+  --chat-bubble-bg: var(--surface-2);
+  --chat-pending: var(--warn-soft);
+  --onscreen-bg: color-mix(in srgb, var(--p-neutral-950) 82%, transparent);
+  --onscreen-ink: var(--p-neutral-0);
+  --qr-bg: var(--p-neutral-0);
+  --notes-bg: color-mix(in srgb, var(--surface) 92%, transparent);
+  --backdrop: #0005;
+  --media-bg: var(--p-neutral-950);
+  --media-border: #ffffff47;
+  --media-highlight: #ffffff1f;
+  --media-hover: #0b111ab3;
+  --conn-on: var(--p-ok-500);
+  --conn-connecting: var(--p-warn-500);
+  --conn-off: var(--p-bad-500);
+  --alert-bg: var(--p-bad-700);
+  --alert-ink: var(--p-neutral-0);
+}
+
+@supports not (color: light-dark(#000, #fff)) {
+  :root, :root[data-theme], .slide.dark { color-scheme: light; }
+  :root {
+    --bg: var(--p-neutral-25); --bg-2: var(--p-neutral-50);
+    --surface: var(--p-neutral-0); --surface-2: var(--bg); --surface-3: var(--bg-2);
+    --ink: var(--p-neutral-900); --ink-2: var(--p-neutral-700);
+    --muted: var(--p-neutral-600); --faint: var(--p-neutral-500);
+    --line: #131f2e14; --line-2: #131f2e24;
+    --accent: var(--p-brand-700); --accent-2: var(--p-brand2-700);
+    --accent-ink: var(--p-neutral-0);
+    --accent-soft: color-mix(in oklab, var(--accent) 9%, transparent);
+    --accent-line: color-mix(in oklab, var(--accent) 28%, transparent);
+    --glow: color-mix(in oklab, var(--accent) 16%, transparent);
+    --warn: var(--p-warn-700); --bad: var(--p-bad-700); --ok: var(--p-ok-700);
+    --grid: #0b0d0e0b; --hi: inset 0 1px 0 #ffffffe6;
+    --shadow-1: 0 1px 2px #0f14190d;
+    --shadow-2: 0 4px 12px #0f14191a;
+    --shadow-3: 0 24px 64px -16px #0f141938;
+  }
+  @supports not (color: color-mix(in oklab, red, blue)) {
+    :root {
+      --toolbar-bg: var(--surface); --notes-bg: var(--surface);
+      --onscreen-bg: var(--p-neutral-950);
+      --accent-line: var(--line-2); --accent-soft: var(--surface-2); --glow: transparent;
+      --warn-soft: #e0a1001f; --warn-line: #e0a10059; --bad-soft: #d645451a; --ok-soft: #22a06b1a;
+    }
+  }
+}

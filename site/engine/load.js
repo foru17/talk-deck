@@ -1,15 +1,14 @@
 import { validateConfig, slidesFor } from '/engine/config.js';
 
-function applyTheme({ preset = 'talkdeck', mode = 'auto', tokens = {} }, slug) {
+function applyTheme({ preset = 'talkdeck', mode = 'auto' }, slug, tokens) {
   const root = document.documentElement;
   root.dataset.brand = preset;
   try { mode = localStorage.getItem('deck-theme:' + slug) || mode; } catch {}
   if (mode !== 'auto') root.dataset.theme = mode;
+  const adaptive = CSS.supports('color', 'light-dark(#000, #fff)');
   for (const [key, value] of Object.entries(tokens)) {
-    if (Array.isArray(value)) {
-      root.style.setProperty(`--${key}-light`, value[0]);
-      root.style.setProperty(`--${key}-dark`, value[1]);
-    } else root.style.setProperty('--' + key, value);
+    const css = Array.isArray(value) ? (adaptive ? `light-dark(${value.join(', ')})` : value[0]) : value;
+    root.style.setProperty('--' + key, css);
   }
 }
 
@@ -21,12 +20,12 @@ export async function loadDeck() {
     const response = await fetch(base + 'deck.json');
     if (!response.ok) throw new Error('找不到 deck.json');
     const config = await response.json();
-    validateConfig(config);
+    const { tokens } = validateConfig(config, { ignoreUnknownTokens: true });
     const { SLIDES, QA = [] } = await import(base + 'slides.js');
     const slides = slidesFor(config, SLIDES);
     if (!slides.length) throw new Error('没有可展示的幻灯片');
     document.documentElement.lang = config.meta.lang || 'zh-CN';
-    applyTheme(config.theme || {}, slug);
+    applyTheme(config.theme || {}, slug, tokens);
     return { config, SLIDES: slides, QA, slug, base };
   } catch (error) {
     document.title = '无法打开演讲 · Talk Deck';
