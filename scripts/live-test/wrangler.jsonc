@@ -1,0 +1,14 @@
+{
+  "name": "talk-deck-live-test",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-14",
+  "vars": {
+    "LIVE_ALLOWED_ORIGINS": "https://example.invalid, http://127.0.0.1:8810",
+    "LIVE_ENABLED": "1",
+    "TEST_DISABLED": "0"
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "LIVE_ROOM", "class_name": "LiveRoom" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["LiveRoom"] }]
+}
