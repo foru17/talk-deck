@@ -2,10 +2,12 @@
 // /api/sync/<pair id> 升级为 WebSocket，同一 pair 的连接（投屏页、副屏、手机）互相转发消息。
 // 用 Durable Object 的 WebSocket Hibernation：空闲时不计时长；每个房间最多 8 个连接、单条消息 ≤ 512 字节、只转发翻页消息。
 import { DurableObject } from 'cloudflare:workers';
-import { handleLive } from './src/live-room.js';
+import { allowedOrigin, handleLive } from './src/live-room.js';
 export { LiveRoom } from './src/live-room.js';
 
 const MAX_CONN = 8;
+const SYNC_PER_CONN_MSG = 20, SYNC_WINDOW_MS = 10_000;
+const SYNC_CONN_FRAMES_MAX = 5000, SYNC_CONN_MAX_AGE_MS = 6 * 3600_000;
 const MAX_MSG = 512; // 字节；翻页消息只有几十字节
 // 只转发翻页协议里的消息类型，避免中继被当成通用消息通道
 const TYPES = new Set(['goto', 'nav', 'opener', 'hello']);
@@ -18,19 +20,36 @@ export class SyncRoom extends DurableObject {
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('{"type":"ping"}', '{"type":"pong"}'));
   }
   async fetch(request) {
+    const deadline = await this.ctx.storage.getAlarm();
     if (this.ctx.getWebSockets().length >= MAX_CONN) return new Response('room full', { status: 429 });
     const { 0: client, 1: server } = new WebSocketPair();
+    const started = Date.now();
     this.ctx.acceptWebSocket(server);
+    server.serializeAttachment({ started, frames: 0, times: [] });
+    if (deadline === null) await this.ctx.storage.setAlarm(started + SYNC_CONN_MAX_AGE_MS);
     return new Response(null, { status: 101, webSocket: client });
   }
   webSocketMessage(ws, msg) {
-    if (typeof msg !== 'string' || enc.encode(msg).length > MAX_MSG) return;
     if (msg === '{"type":"ping"}') return;
+    const a = ws.deserializeAttachment(), now = Date.now();
+    if (!a || now - a.started >= SYNC_CONN_MAX_AGE_MS) return ws.close(1008, 'expired');
+    if (a.frames >= SYNC_CONN_FRAMES_MAX) return ws.close(1008, 'budget');
+    a.times = a.times.filter(t => t > now - SYNC_WINDOW_MS);
+    if (a.times.length >= SYNC_PER_CONN_MSG) return ws.close(1008, 'rate');
+    a.times.push(now);
+    a.frames++;
+    ws.serializeAttachment(a);
+    if (typeof msg !== 'string' || msg.length > MAX_MSG || enc.encode(msg).length > MAX_MSG) return;
     let type;
     try { type = JSON.parse(msg)?.type; } catch { return; }
     if (!TYPES.has(type)) return;
     for (const peer of this.ctx.getWebSockets()) {
       if (peer !== ws) { try { peer.send(msg); } catch {} }
+    }
+  }
+  alarm() {
+    for (const ws of this.ctx.getWebSockets()) {
+      if (ws.readyState === WebSocket.OPEN) ws.close(1001, 'expired');
     }
   }
   webSocketClose(ws, code) { try { ws.close(code === 1005 ? 1000 : code, 'bye'); } catch {} }
@@ -41,7 +60,15 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const m = url.pathname.match(/^\/(?:api\/)?sync\/([a-z0-9]{6,16})$/);
+    if (env.API_RL && (m || url.pathname.startsWith('/api/live/'))) {
+      const key = request.headers.get('CF-Connecting-IP') || 'unknown';
+      let allowed = false;
+      try { allowed = (await env.API_RL.limit({ key })).success; } catch { /* fail closed */ }
+      if (!allowed) return new Response('rate limited', { status: 429 });
+    }
     if (m) {
+      if (env.SYNC_ENABLED === '0') return new Response('disabled', { status: 503 });
+      if (!allowedOrigin(request, env)) return new Response('forbidden', { status: 403 });
       if (request.headers.get('Upgrade') !== 'websocket') return new Response('expected websocket', { status: 426 });
       return env.SYNC_ROOM.get(env.SYNC_ROOM.idFromName(m[1])).fetch(request);
     }

@@ -322,7 +322,7 @@ async function boundaries() {
   }
   const upgrade = (maxViewers, ip = '::1', suffix = '') => handleLive(new Request(base + '/ws' + suffix, {
     headers: { Origin: origin, Upgrade: 'websocket', 'CF-Connecting-IP': ip },
-  }), { LIVE_ALLOWED_ORIGINS: origin, LIVE_ROOM: { getByName: () => live } }, 'live-on', { maxViewers });
+  }), { ALLOWED_ORIGINS: origin, LIVE_ROOM: { getByName: () => live } }, 'live-on', { maxViewers });
 
   let c = fresh();
   peers.push(c);

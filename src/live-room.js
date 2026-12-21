@@ -24,15 +24,18 @@ function patterns(list) {
   return list.map(s => clean(s).toLowerCase());
 }
 
+export function allowedOrigin(request, env) {
+  const origin = request.headers.get('Origin');
+  return !!origin && (env.ALLOWED_ORIGINS || '').split(',').some(value => value.trim() === origin);
+}
+
 export async function handleLive(request, env, slug, deckLive) {
   if (env.LIVE_ENABLED === '0') return fail('closed', 503);
   const url = new URL(request.url);
   const ws = url.pathname === `/api/live/${slug}/ws`;
   if (request.method !== 'GET' || (!ws && url.pathname !== `/api/live/${slug}/state`)) return fail('bad', 404);
   if (ws) {
-    const origin = request.headers.get('Origin');
-    const allowed = (env.LIVE_ALLOWED_ORIGINS || '').split(',').map(s => s.trim());
-    if (!origin || !allowed.includes(origin)) return fail('auth', 403);
+    if (!allowedOrigin(request, env)) return fail('auth', 403);
     if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') return fail('bad', 426);
   }
   const max = deckLive?.maxViewers;
