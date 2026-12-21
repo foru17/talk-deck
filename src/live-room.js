@@ -181,7 +181,7 @@ export class LiveRoom extends DurableObject {
     this.ctx.setWebSocketAutoResponse();
     this.ctx.acceptWebSocket(ws);
     const a = {
-      role: admin ? 'admin' : null, authed: false, vid: null, ipHash, connection: m.connections,
+      role: admin ? 'admin' : null, authed: false, vid: null, ipHash, connection: m.connections, session: m.salt,
       until: Date.now() + AUTH_TIMEOUT_MS, times: [], strikes: 0, frames: this.frames,
     };
     ws.serializeAttachment(a);
@@ -418,11 +418,13 @@ export class LiveRoom extends DurableObject {
   }
 
   webSocketClose(ws) {
-    if (this.expired()) return;
+    const a = ws.deserializeAttachment();
+    if (this.expired() || a?.session !== this.meta.salt) return;
     // Checkpoint the high water mark when the attachment disappears, never per ping.
+    this.frames = Math.max(this.frames, a.frames);
     if (this.frames > this.meta.frames && this.meta.writes < SESSION_WRITE_BUDGET) this.save();
     this.heartbeat();
-    if (ws.deserializeAttachment()?.role === 'audience') this.broadcastState();
+    if (a.role === 'audience') this.broadcastState();
   }
 
   webSocketError(ws) { ws.close(1011, 'error'); }

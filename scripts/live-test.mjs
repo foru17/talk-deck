@@ -335,6 +335,19 @@ async function boundaries() {
   pass('invalid/duplicate/ping zero writes · attachment recovery · 100 frames/s · session 1,000,000');
 
   c = fresh();
+  live.save();
+  c.a.session = live.meta.salt;
+  live.webSocketMessage(c, '{"t":"ping"}');
+  c.close();
+  live = new LiveRoom(ctx, {});
+  live.webSocketClose(c);
+  assert.equal(new LiveRoom(ctx, {}).frames, 1);
+  rows.clear();
+  new LiveRoom(ctx, {}).webSocketClose(c);
+  assert.equal(rows.size, 0);
+  pass('last socket closes on wake · late close cannot recreate an expired room');
+
+  c = fresh();
   const submit = (peer = c) => live.say(peer, peer.a, say('hello'), clock.now);
   for (let i = 0; i < 3; i++) { submit(); clock.now += 5000; }
   assert.equal(live.pending.size, 3);
