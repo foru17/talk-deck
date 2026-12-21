@@ -5,6 +5,8 @@ One deck file. Every screen in the room.
 一套零构建的网页演讲引擎。每场演讲有自己的配置、页面和素材，投屏页、副屏和手机共用这份内容。
 
 - 15 种通用版式，亮色 / 暗色 / 手机竖屏都已适配
+- 主题预设与设计令牌，支持自定义双色、字体和圆角
+- 直播留言可先审后发或先发后审，支持管理、置顶与上屏
 - 每页带口播、台上动作、转场句和时长，自动算出整场时间线
 - 讲者视图（副屏）：当前页 / 下一页缩略图、逐页讲稿、计时、预算
 - 手机扫码：提词 + 遥控翻页（经 Cloudflare Durable Object 中继）
@@ -15,7 +17,7 @@ One deck file. Every screen in the room.
 
 ## 本地运行
 
-推荐 Node.js 24 或更新版本。校验脚本使用 Node.js 的 `module.registerHooks`。可选的静态模式需要 Python 3。
+使用 Node.js 22+。22 系列请使用 22.15.0 或更新版本，校验脚本需要 [module.registerHooks](https://nodejs.org/api/module.html#moduleregisterhooksoptions)。可选的静态模式需要 Python 3。
 
 ```bash
 git clone https://github.com/foru17/talk-deck.git my-talk && cd my-talk
@@ -137,7 +139,7 @@ npm run check
 }
 ```
 
-颜色按亮色、暗色成对填写，支持十六进制、`rgb()`、`hsl()`。圆角倍数为非负数，字体栈可含英文字母、数字、下划线、空白、逗号、引号和连字符。改完请在两种模式下检查对比度。
+颜色按亮色、暗色成对填写，支持十六进制、`rgb()`、`hsl()`。圆角倍数为 0.5–2（含端点），字体栈可含英文字母、数字、下划线、空白、逗号、引号和连字符。改完请在两种模式下检查对比度。
 
 ### 导出讲稿
 
@@ -165,11 +167,13 @@ node scripts/script.mjs demo    # 生成 SCRIPT.md：按章节的完整口播稿
    LIVE_ADMIN_SECRET="$LIVE_ADMIN_SECRET" node scripts/live-key.mjs demo
    ```
 
-2. 将输出的第二行路径接到 `http://127.0.0.1:4320` 后打开，点击「开启留言」。管理链接默认有效 8 小时，页面读取后清除片段，刷新需重新输入密钥。不要公开管理链接、签名密钥或提交 `.dev.vars`。线上用 HTTPS，在 Worker 设置同名 secret，将实际 Origin 加入 `LIVE_ALLOWED_ORIGINS`。
-3. 在投屏页按 **L** 或点「直播」，观众扫码打开 `/d/demo/live`。真机需使用观众可访问的地址。讲者副屏只读显示当前上屏和最近 5 条已通过留言。
-4. 推荐 `live.moderation: "pre"`，审核通过后可上屏或置顶。`post` 先发后审，目前投屏与讲者视图的共享配置校验仍只支持 `pre`。规则按字面匹配，命中后转入待审。`live.onscreen` 可选底部浮层 `toast` 或右栏 `sidebar`。「撤下」只结束上屏，「清屏」清空队列和上屏、置顶，已发送至观众设备的内容无法收回。
+2. 将输出的第二行路径接到 `http://127.0.0.1:4320` 后打开，点击「开启留言」。管理链接默认有效 8 小时，页面读取后清除片段，刷新需重新输入密钥。不要公开管理链接、签名密钥或提交 `.dev.vars`。线上用 HTTPS，在 Worker 设置同名 secret，将实际 Origin 加入 `ALLOWED_ORIGINS`。
+3. 在投屏页按 **L** 或点「直播」，观众扫码打开 `/d/demo/live`。真机需使用观众可访问的地址。投屏页此时才连接直播，也可用 `?live=1` 直接连接。同一标签页按 slug 记住选择，刷新后恢复。预览页始终不连直播。讲者副屏需点「连接直播留言」，只读显示当前上屏和最近 5 条已通过留言。
+4. `live.moderation` 支持 `pre`（默认，先审后发）和 `post`（先发后审）。规则按字面匹配，命中后转入待审。`live.onscreen` 可选底部浮层 `toast` 或右栏 `sidebar`。「撤下」只结束上屏，「清屏」清空队列和上屏、置顶，已发送至观众设备的内容无法收回。
 
-**合规与费用**　用 `live.notice` 告知观众审核方式、公开展示范围、留存时间和发布要求。首次开放后 24 小时到期清库，重置不延长时限。每场最多 300 个公开连接（含投屏和讲者），可用 `live.maxViewers` 下调。累计连接 5000 次、入站 100 万帧、写入预算 10 万行、有效管理操作 2 万次。应用配额无法限制全部平台费用，上线前配置用量告警。详见 [直播协议与硬上限](docs/LIVE.md#硬上限)。
+**合规与费用**　用 `live.notice` 告知观众审核方式、公开展示范围、留存时间和发布要求。首个直播连接启动 24 小时倒计时，到期清库。管理员重置会清空留言、关闭发言、断开公共连接，重开 24 小时场次。每个到期周期最多重置 3 次，撤销的密钥不会复活。
+
+每场最多 300 个公共连接（含投屏和讲者，可用 `live.maxViewers` 下调），单 IP 最多 150 个，10 秒内未发 hello 则断开。公共连接累计 20,000 次、入站 100 万帧、写入预算 10 万行。管理员每场独立握手 200 次，最多 3 人已认证、5 人待认证。每个到期周期最多 2 万次有效管理操作。应用配额无法限制全部平台费用，上线前配置用量告警。详见 [直播协议与硬上限](docs/LIVE.md#硬上限)。
 
 紧急停用时先关闭留言、撤销管理链接，再将 Worker 变量 `LIVE_ENABLED=0` 发布。开关拦截新请求，已有连接需另行关闭。撤销后用更高的 `--ver` 重新签发，详见 [鉴权与运维](docs/LIVE.md#鉴权与运维)。
 
@@ -177,11 +181,13 @@ node scripts/script.mjs demo    # 生成 SCRIPT.md：按章节的完整口播稿
 
 `worker.js` 把 `site/` 当静态资源，并在 `/api/sync/<pair>`（兼容 `/sync/<pair>`）提供 WebSocket 中继（Durable Object，Hibernation 模式；每房间最多 8 个连接、单条消息 ≤ 512 字节、只转发翻页消息类型，**不要去掉这些限制**）。
 
-**部署前先管住费用**：
+翻页和直播的 WebSocket 握手共用 `ALLOWED_ORIGINS`，填逗号分隔的完整来源（含协议和端口，不加尾斜杠）。翻页连接每 10 秒最多 20 帧，累计 5,000 帧，自动回复的 ping 除外。首次连接 6 小时后关闭全房连接，后来加入不会延期。
+
+**部署前先管住费用**
 
 1. 不需要手机遥控时，优先只部署静态站点（见本节末尾），不开 Durable Object，就没有按量计费风险。
-2. 要用中继：先在 Cloudflare 后台 → Billing 配好用量告警；付费计划再到 Spend Management 给 Workers / Durable Objects 设支出上限。告警本身不会停止消费，上限的生效也有延迟。
-3. Hibernation 只省空闲时长，WebSocket 消息仍按请求计费；免费计划 DO 每日额度用完后中继会失败，演讲当天别和别的项目共用账号额度。
+2. 启用中继或直播前，先在 Cloudflare 后台确认 Billing 用量告警已配置。告警不会自动停止消费，休眠也无法免去全部消息费用。
+3. 默认环境与 official 都绑定 `API_RL`（命名空间 `1001`）。`/api/sync/<pair>`、`/sync/<pair>` 和 `/api/live/*` 共用每 IP 每 60 秒 60 次的入口限速，超限返回 429。共享出口的观众和管理员共用这一额度，建议分批扫码。该[限速绑定](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/)按 Cloudflare 节点近似计数。建议另在 zone 为 `/api/*` 和兼容路径 `/sync/*` 配置 [WAF 限速规则](https://developers.cloudflare.com/waf/rate-limiting-rules/)。
 4. 中继是公开端点：任何拿到配对码的人都能翻你的页。中继只转发翻页协议的几种消息（`goto` / `nav` / `opener` / `hello`，≤ 512 字节），不能当通用消息通道用；讲完可以 `npx wrangler delete` 或停掉 Worker。
 
 **讲稿是公开的**：`slides.js` 里的口播、台上动作和 QA 会随站点一起发布，任何人打开 `/d/<slug>/presenter` 都能看到。别把内部数据、未公开信息写进讲稿；需要保密就只在本地放映。
@@ -193,7 +199,9 @@ npx wrangler deploy          # 默认发布到 talk-deck.<你的子域>.workers.
 
 - 自定义域名：取消 `wrangler.jsonc` 里 `routes` 的注释，改成你自己的域名。
 - 默认环境的 `HOME_DECK` 是 `demo`，访问根路径会跳转到 `/d/demo/`。同一个 Worker 可以托管多场演讲。
-- 官方环境 `official` 对应 `slide.zuoluo.tv`，`HOME_DECK` 为空时根路径读取 `site/www/index.html`，`/gallery` 读取 `site/www/gallery.html`。用 `npx wrangler deploy --dry-run --env official` 检查打包。
+- 启用官方直播前，用 `npx wrangler secret put LIVE_ADMIN_SECRET --env official` 交互录入与签发端相同的随机密钥。该命令会更新线上环境，只做打包检查时跳过。
+- 急停时将目标环境的 `LIVE_ENABLED` 或 `SYNC_ENABLED` 设为字符串 `"0"` 并发布，对应的新请求返回 503，已有连接需另行关闭。恢复时改回 `"1"`。
+- 官方环境 `official` 对应 `slide.zuoluo.tv`，明确关闭 workers.dev 和预览 URL。`HOME_DECK` 为空时根路径读取 `site/www/index.html`，`/gallery` 读取 `site/www/gallery.html`。用 `npx wrangler deploy --dry-run --env official` 检查打包。
 - 本地调中继时运行 `npm run dev`，分别打开 `/d/demo/?ws&pair=abc12345` 和 `/d/demo/presenter?ws&pair=abc12345`。本地 HTTP 下二维码不带 `ws`，真机遥控请用部署后的 HTTPS 地址。
 - 纯静态托管需要把 `/d/<slug>/` 重写到 `/engine/deck.html`，把同目录的 `presenter`、`remote` 重写到 `/engine/presenter.html`，保留浏览器原地址。资源路径从站点根目录解析。
 
@@ -210,10 +218,15 @@ site/
     app.js          投屏与翻页
     presenter.js    讲者视图与手机遥控
     layouts.js      版式渲染函数，样式在 layouts.css
+    tokens.css      主题预设与设计令牌
     style.css       通用样式与主题
+    live.*          观众页、连接协议和投屏留言
+    admin.*         直播管理与审核
     sync.js         同机广播与跨设备中继
     vendor/         二维码模块
   www/              官网与版式画廊（独立维护）
+docs/*              直播协议、主题令牌、路线图与发布资料
+scripts/live-key.mjs  签发限时管理链接
 scripts/check.mjs   逐个校验 deck
 scripts/script.mjs  按 slug 导出讲稿
 worker.js           路由与 SyncRoom
