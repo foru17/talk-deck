@@ -379,7 +379,33 @@ async function boundaries() {
   c.check('rate');
   pass('pending 3/vid and 200 total · 20/10min · room burst 30 then 5/s');
 
-  for (let i = 0; i < 16; i++) { clock.now += 200; submit(socket()); }
+  c = fresh();
+  live.meta.config.post = true;
+  for (const op of ['reject', 'remove', 'ban']) {
+    submit();
+    const { id } = live.approved()[0];
+    live.moderate(c, mod('show', id));
+    live.moderate(c, mod('pin', id));
+    assert.equal(live.state().onscreen.id, id);
+    assert.equal(live.state().pinned.id, id);
+    live.moderate(c, mod(op, id));
+    assert.equal(live.state().onscreen, null);
+    assert.equal(live.state().pinned, null);
+    assert.deepEqual(live.approved(), []);
+    clock.now += 5000;
+  }
+  const differentIP = socket('audience', 'other');
+  differentIP.a.vid = c.a.vid;
+  submit(differentIP);
+  differentIP.check('banned');
+  const differentVid = socket();
+  submit(differentVid);
+  differentVid.check('banned');
+  pass('reject/remove/ban clear both displays · vid and IP bans independently enforced');
+
+  c = fresh();
+  live.meta.config.post = true;
+  for (let i = 0; i < 51; i++) { clock.now += 200; submit(socket()); }
   const snap = socket(null);
   await live.identify(snap, snap.a, { t: 'hello', role: 'presenter' });
   assert.equal(snap.out.length, 50);
